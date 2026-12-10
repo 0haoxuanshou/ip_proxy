@@ -1,0 +1,7 @@
+.vscode/
+dist/
+data/
+cmd/
+bin/
+.DS_Store
+assets/brand/

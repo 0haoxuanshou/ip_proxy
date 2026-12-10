@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排查 FAQ · ipproxy 代理池平台使用指南</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/logo.png">
+</head>
+<body>
+<nav class="sidebar">
+  <div class="brand"><a href="index.html"><img class="logo-img" src="assets/logo.png" alt="">ipproxy<span class="brand-sub">代理池平台 · 使用指南</span></a></div>
+  <div class="nav-links">
+    <a href="index.html">总览</a>
+    <a href="quickstart.html">快速开始</a>
+    <a href="clients.html">客户端接入</a>
+    <a href="admin.html">管理页</a>
+    <a href="nodes.html">节点与验证</a>
+    <a href="api.html">API 速查</a>
+    <a href="faq.html" class="active">排查 FAQ</a>
+  </div>
+  <div class="nav-foot">仅用于已授权测试任务的出口调度。<br>验证目标仅限无害回显服务。</div>
+</nav>
+
+<main class="content">
+  <header class="page-head">
+    <div class="kicker">使用指南 · 排查 FAQ</div>
+    <h1>常见问题：现象 → 原因 → 处理</h1>
+    <p class="lead">排查总入口：先看管理页「任务执行」与「代理日志」两个面板，大多数问题在那里能直接看到原因。点击问题展开。</p>
+  </header>
+
+  <h2>接入与鉴权</h2>
+  <details class="faq">
+    <summary>Burp / curl 报 407 Proxy Authentication Required</summary>
+    <div class="faq-body"><p>入口密码已开启，客户端没填账号或密码错。按 <a href="clients.html">客户端接入</a> 填用户名 / 入口密码。注意密码是共享密钥，用户名任意（但承载路由指令）。</p></div>
+  </details>
+  <details class="faq">
+    <summary>session-xxx / node-ID 账号不生效，出口照样轮换</summary>
+    <div class="faq-body"><p>入口密码为空（鉴权未开），用户名路由被忽略。先到「运行配置 → 代理配置」设置入口密码，再在客户端账号里用路由用户名。</p></div>
+  </details>
+  <details class="faq">
+    <summary>登录态目标掉登录</summary>
+    <div class="faq-body"><p>出口 IP 漂移。用 <code>session-xxx</code> 账号或 <code>sticky</code> 策略，TTL 内固定节点。HTTPS 隧道 / SOCKS 连接本身按连接固定，掉登录多发生在普通 HTTP 每请求选路的场景。另注意：粘性节点若复核失败被踢出，会话会分配新节点——这是保可用性的设计。</p></div>
+  </details>
+
+  <h2>出口与选路</h2>
+  <details class="faq">
+    <summary>请求返回 503</summary>
+    <div class="faq-body"><p>两种可能：① 选路过滤无匹配（池非空）→ 放宽国家 / 城市 / 匿名度 / 延迟条件；② <code>node-ID</code> 钉死的节点不可用或不存在 → 换节点或先验证。<b>注意池空不是 503</b>——池空是直连兜底。延迟过滤会排除"无延迟数据"的节点，刚导入还没验完的节点可能被滤掉。</p></div>
+  </details>
+  <details class="faq">
+    <summary>出口 IP 一直是本机真实 IP</summary>
+    <div class="faq-body"><p>池空直连兜底。看代理日志节点列是否"本机直连"、统计卡片可用节点是否为 0。导入节点并等验证转"可用"后再发业务流量。<b>对匿名性有要求的任务，这一步必须在发流量前确认。</b></p></div>
+  </details>
+  <details class="faq">
+    <summary>扫描时想每 N 个请求换一个 IP</summary>
+    <div class="faq-body"><p>轮换类策略（round_robin / random / latency）下设 <code>rotate_every=N</code>。粘性模式（sticky 策略 / session 账号）下该值不参与，由 <code>sticky_ttl</code> 控制保持时长。</p></div>
+  </details>
+  <details class="faq">
+    <summary>目标返回 502 / 4xx，是代理坏了吗？</summary>
+    <div class="faq-body"><p>不一定。代理日志里"成功"指<b>转发层</b>成败：目标或上游返回的错误响应属转发成功，状态码列如实显示。目标拒绝不等于代理坏了，平台也不会因此把节点打不可用。只有拨号 / 握手失败才计入节点失败并触发换节点重试与插队复核。</p></div>
+  </details>
+
+  <h2>节点与验证</h2>
+  <details class="faq">
+    <summary>节点导入后一直"未验证"</summary>
+    <div class="faq-body"><p>看任务面板：验证任务是否还在排队 / 执行中 / 失败（错误列有原因）。检查验证目标可达性（默认 myip.ipip.net / httpbin.org）。单节点可点行内「验证」插队复核。队列满时新任务会记失败，稍后重试。</p></div>
+  </details>
+  <details class="faq">
+    <summary>节点突然变"不可用"</summary>
+    <div class="faq-body"><p>三种常见原因：① 定期复核失败；② 运行时转发失败累计达阈值、插队复核失败；③ 被判<b>透明代理</b>（默认拒绝，防真实 IP 泄漏）。看节点"匿名性"列与任务执行数据。5 小时内会持续复活探测，也可手动「验证」立即复核。</p></div>
+  </details>
+  <details class="faq">
+    <summary>重复导入 / 拉取没有新增</summary>
+    <div class="faq-body"><p>去重键 <code>ip+port+type</code> 已存在（只更新来源 / 时间戳，不重置状态），或撞到 5 小时黑名单（导入提示"黑名单跳过 X"）。属正常保护，不是 bug。想强制重新验证：行内「验证」按钮，或删除后重新导入。</p></div>
+  </details>
+  <details class="faq">
+    <summary>匿名度全是高匿 / 未知，测不出透明</summary>
+    <div class="faq-body"><p>匿名度探测 URL 配错：httpbin.org 剥离代理头、https 回显走隧道无法注入头。改回 <code>http://httpbingo.org/headers</code>（明文 http 忠实回显）。填 <code>off</code> 则完全禁用探测（全部"未知"）。改完后对节点行内「验证」重新打标。</p></div>
+  </details>
+  <details class="faq">
+    <summary>地区标签和节点 IP 归属地对不上</summary>
+    <div class="faq-body"><p>正常。验证通过后地区以<b>出口 IP</b> 归属地为权威（NAT 代理池节点 IP ≠ 出口 IP）；Quake 入库时打的是节点 IP 的初始标签，验证后会被出口 IP 标签覆盖。渗透看出口地区，不看节点 IP 地区。</p></div>
+  </details>
+
+  <h2>Quake 拉取</h2>
+  <details class="faq">
+    <summary>拉取没结果 / 任务失败</summary>
+    <div class="faq-body"><p>按顺序排查：① token 未配置（管理页「API token」为空且环境变量 <code>QUAKE_TOKEN</code> 未设，错误提示 quake token not set）；② 每日预算耗尽（统计卡片"今日查询 / 预算"，超限自动停拉）；③ dork 无命中或服务指纹映射不上类型（丢弃并计数）；④ 命中节点全在 5 小时黑名单。看任务执行数据与错误列。</p></div>
+  </details>
+  <details class="faq">
+    <summary>拉回来一大堆节点，验证后可用的没几个</summary>
+    <div class="faq-body"><p>正常预期。测绘识别的"疑似代理"实际可中继比例通常只有个位数百分比。验证模块才是池子质量的核心，拉取只是补充弹药。想要高质量池子：手动导入已确认可用的节点 + 定期拉取补充。</p></div>
+  </details>
+
+  <h2>管理页与配置</h2>
+  <details class="faq">
+    <summary>管理页 401 / 弹 token 输入框</summary>
+    <div class="faq-body"><p>Admin token 已开启。输入 token 进入（会话写 cookie，跨端口共享）。API 调用带 <code>X-Admin-Token</code> 头或 <code>?token=</code>。<b>忘了 token 无法找回</b>：页面与 API 都只回显脱敏值，只能停进程后重置数据库里的运行配置（或删除 <code>data/pool.db</code> 重新开始，节点会丢失）。建议设置时自行记录。</p></div>
+  </details>
+  <details class="faq">
+    <summary>保存监听地址被 400 拒绝</summary>
+    <div class="faq-body"><p>安全闸：非回环代理监听须先设入口密码，非回环 Admin 监听须先设 Admin token；或新端口被占用（错误信息含 address unavailable，预绑定阶段暴露）。先设鉴权再改监听，失败会自动回滚，旧监听不受影响。</p></div>
+  </details>
+  <details class="faq">
+    <summary>改了 Admin 监听后页面失联</summary>
+    <div class="faq-body"><p>页面会提示并 3 秒自动跳转新地址；若没跳，手动访问新地址。cookie 跨端口共享，token 不用重输。已建立的代理连接不受监听迁移影响。</p></div>
+  </details>
+  <details class="faq">
+    <summary>页面配置改了，重启后会丢吗？</summary>
+    <div class="faq-body"><p>不会。运行配置保存即持久化，重启从库恢复。若保存提示"仅内存生效"，看 persist_error（写库失败），排查 data/ 目录权限——这种情况下重启会丢本次修改。<code>config.yaml</code> 里的启动项（存储 / 日志）改后需重启才生效。</p></div>
+  </details>
+  <details class="faq">
+    <summary>密码 / token 想清空，但保存后没变化</summary>
+    <div class="faq-body"><p>留空保存 = 保持不变（防误清设计）。要清除必须勾选「置空」复选框（API 传 <code>"off"</code> 或显式空串）。注意：非回环监听时清空会被安全闸拒绝。</p></div>
+  </details>
+
+  <h2>日志与排查</h2>
+  <details class="faq">
+    <summary>想看某条请求走了哪个节点、为什么失败</summary>
+    <div class="faq-body"><p>代理日志面板：按目标 / 客户端 / 节点搜索，看节点列（#ID + 地址）、尝试次数、错误原因、耗时。筛选"失败"快速定位转发层问题；目标侧错误看状态码列。日志保留最近 2000 条，可在运行配置关闭记录。</p></div>
+  </details>
+  <details class="faq">
+    <summary>点了按钮没反应 / 状态不变</summary>
+    <div class="faq-body"><p>先看「任务执行」面板：拉取 / 验证都是排队串行的任务，可能还在排队或执行中；失败任务错误列有原因。手动任务总是入队，定时 / 反馈任务同类去重。重启后遗留任务标记 failed（interrupted by restart）属正常。</p></div>
+  </details>
+  <details class="faq">
+    <summary>怎么备份 / 迁移整个平台状态？</summary>
+    <div class="faq-body"><p>拷走 <code>data/pool.db</code> 即可（含全部节点、任务、日志与运行配置）。建议停进程后拷贝，或连同 <code>-wal</code> / <code>-shm</code> 文件一起拷。到新机器放好 data/ 目录、启动即恢复。页面配的 Quake token 也在库里跟着走；环境变量方式的不落库，新机器要重设。</p></div>
+  </details>
+
+  <footer class="pager-nav">
+    <a href="api.html"><span class="dir">上一页</span>← API 速查</a>
+    <a href="index.html"><span class="dir">回到</span>总览 →</a>
+  </footer>
+  <div class="page-foot">ipproxy 代理池平台使用指南 · 与代码核对至 2026-12-10</div>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>

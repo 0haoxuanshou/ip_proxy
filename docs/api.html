@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API 速查 · ipproxy 代理池平台使用指南</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/logo.png">
+</head>
+<body>
+<nav class="sidebar">
+  <div class="brand"><a href="index.html"><img class="logo-img" src="assets/logo.png" alt="">ipproxy<span class="brand-sub">代理池平台 · 使用指南</span></a></div>
+  <div class="nav-links">
+    <a href="index.html">总览</a>
+    <a href="quickstart.html">快速开始</a>
+    <a href="clients.html">客户端接入</a>
+    <a href="admin.html">管理页</a>
+    <a href="nodes.html">节点与验证</a>
+    <a href="api.html" class="active">API 速查</a>
+    <a href="faq.html">排查 FAQ</a>
+  </div>
+  <div class="nav-foot">仅用于已授权测试任务的出口调度。<br>验证目标仅限无害回显服务。</div>
+</nav>
+
+<main class="content">
+  <header class="page-head">
+    <div class="kicker">使用指南 · API 速查</div>
+    <h1>REST API：管理页能做的，脚本都能做</h1>
+    <p class="lead">Base：<code>http://127.0.0.1:9090</code>。适合把导入 / 拉取 / 验证 / 自检 / 配置切换编排进自己的任务脚本。本页只列"怎么调、什么语义"。</p>
+  </header>
+
+  <h2>1. 鉴权</h2>
+  <p>Admin 设了 token 后，所有 <code>/api/*</code> 需带凭证（三选一）：</p>
+  <pre><code># 方式一：请求头（脚本推荐）
+curl -H "X-Admin-Token: 你的token" http://127.0.0.1:9090/api/stats
+
+# 方式二：查询参数
+curl "http://127.0.0.1:9090/api/stats?token=你的token"
+
+# 方式三：浏览器 cookie（管理页会话自动携带，脚本不用管）</code></pre>
+  <p class="small muted">未设 token（默认仅本机监听）时无需凭证。凭证错误返回 401。</p>
+
+  <h2>2. 端点一览</h2>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>方法 / 路径</th><th>功能</th><th>关键参数 / 返回</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /api/stats</code></td><td>统计总览</td><td>三态数量、可用类型分布、代理计数（请求 / 隧道 / 拨号失败 / 重试 / 直连）、调度状态、最近拉取信息、当前策略、国家列表</td></tr>
+        <tr><td><code>GET /api/nodes</code></td><td>节点列表 / 筛选 / 搜索</td><td><code>state</code> <code>type</code> <code>source</code> <code>country</code> <code>q</code>（匹配 IP / 出口 IP）<code>limit</code> <code>offset</code>；返回 nodes + total</td></tr>
+        <tr><td><code>POST /api/nodes</code></td><td>手动导入</td><td>body <code>{"text":"每行一个节点"}</code>；返回 added / updated / skipped_unavailable / invalid；自动提交验证任务</td></tr>
+        <tr><td><code>DELETE /api/nodes/{id}</code></td><td>删除节点</td><td>物理删除</td></tr>
+        <tr><td><code>POST /api/nodes/{id}/check</code></td><td>立即复核指定节点</td><td>202 返回 <code>task_id</code></td></tr>
+        <tr><td><code>POST /api/fetch/quake</code></td><td>手动触发 Quake 拉取</td><td>202 返回 <code>task_id</code>；受每日预算约束</td></tr>
+        <tr><td><code>POST /api/validate</code></td><td>手动触发验证</td><td>body <code>{"state":"unverified|available|unavailable|"}</code>（空 = 全量）；202 返回 <code>task_id</code></td></tr>
+        <tr><td><code>GET /api/tasks</code></td><td>任务记录</td><td><code>limit</code> <code>offset</code>；排队 / 执行中 / 历史 + 队列状态</td></tr>
+        <tr><td><code>GET /api/proxylogs</code></td><td>代理转发日志</td><td><code>result=ok|fail</code> <code>entry=http|socks</code> <code>q</code>（模糊搜目标 / 节点 / 客户端）<code>limit</code> <code>offset</code></td></tr>
+        <tr><td><code>GET /api/config</code></td><td>查看完整配置</td><td>密码 / token 脱敏为 <code>***masked***</code></td></tr>
+        <tr><td><code>PUT /api/config</code></td><td>热更新运行配置</td><td>patch 语义（见下文）；返回 config + persisted + admin_listen</td></tr>
+        <tr><td><code>GET /api/exitip</code></td><td>自检当前出口 IP</td><td>经当前池子实际出网一次；返回 node_id / node / type / exit_ip；过滤无匹配 503，出网失败 502</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>3. 常用操作示例</h2>
+  <pre><code># 统计 / 可用节点（中国区）
+curl http://127.0.0.1:9090/api/stats
+curl "http://127.0.0.1:9090/api/nodes?state=available&amp;country=中国&amp;limit=50"
+
+# 导入节点（自动排队验证）
+curl -X POST http://127.0.0.1:9090/api/nodes \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"1.2.3.4:1080:socks5\n5.6.7.8:8080"}'
+
+# 触发拉取 / 验证（返回 task_id，去任务面板或 /api/tasks 跟踪）
+curl -X POST http://127.0.0.1:9090/api/fetch/quake
+curl -X POST http://127.0.0.1:9090/api/validate -d '{"state":"unverified"}'
+
+# 自检出口 / 查失败转发日志
+curl http://127.0.0.1:9090/api/exitip
+curl "http://127.0.0.1:9090/api/proxylogs?result=fail&amp;limit=20"</code></pre>
+  <div class="callout">
+    <div class="callout-title">异步语义</div>
+    <p>拉取 / 验证 / 单节点复核都是<b>任务</b>：接口立即返回 202 + <code>task_id</code>，实际执行排队串行。用 <code>GET /api/tasks</code> 或管理页任务面板看进度与结果，不要以为 202 = 已完成。</p>
+  </div>
+
+  <h2>4. 配置热更新（PUT /api/config）</h2>
+  <p><b>patch 语义</b>：只传要改的字段，缺省 = 不修改；密码 / token 显式空串或 <code>"off"</code> = 清除。保存即生效并持久化，重启不丢。字段含义与默认值见 <a href="admin.html#config">管理页 · 运行配置</a>。</p>
+  <pre><code># 开启入口鉴权 + 选路只要中国杭州高匿 ≤200ms
+curl -X PUT http://127.0.0.1:9090/api/config -H 'Content-Type: application/json' -d '{
+  "proxy": {
+    "auth_password": "mySharedSecret",
+    "strategy": "round_robin",
+    "sticky_ttl": "15m",
+    "selection": {"country":"中国","city":"杭州","anonymity":"elite","max_latency_ms":200}
+  }
+}'
+
+# 监听热迁移到局域网（必须先有入口密码与 admin token，否则被安全闸 400 拒绝）
+curl -X PUT http://127.0.0.1:9090/api/config -H 'Content-Type: application/json' -d '{
+  "proxy": {"http_listen":"0.0.0.0:28888","socks_listen":"0.0.0.0:28080","auth_password":"mySharedSecret"},
+  "admin": {"listen":"0.0.0.0:9090","token":"myAdminToken"}
+}'
+
+# 关闭入口鉴权 / 清除 admin token
+curl -X PUT http://127.0.0.1:9090/api/config -d '{"proxy":{"auth_password":"off"}}'
+curl -X PUT http://127.0.0.1:9090/api/config -d '{"admin":{"token":"off"}}'
+
+# 切策略 / 调轮换粒度（等同管理页运行配置里的选路策略）
+curl -X PUT http://127.0.0.1:9090/api/config -d '{"proxy":{"strategy":"latency","rotate_every":5}}'</code></pre>
+  <ul>
+    <li>可 patch 的字段组：<code>proxy</code>（监听 / 鉴权 / 策略 / 选路过滤 / 粘性 / 超时 / 重试 / 日志开关）、<code>maintainer</code>（轮询 / 保留期 / 验证并发 / 超时 / 匿名度 / 验证目标）、<code>quake</code>（开关 / dork / 周期 / 页大小 / 预算）、<code>admin</code>（监听 / token）。</li>
+    <li>时长格式 <code>8s</code> / <code>10m</code> / <code>5h</code> / <code>24h</code>；取值范围见管理页各表。</li>
+    <li>返回 <code>persisted: true</code> = 已写库；<code>false</code> 时看 <code>persist_error</code>（仅内存生效，重启会丢）。</li>
+    <li>Admin 监听变更后返回 <code>admin_listen</code> 为新地址，后续请求发往新地址（cookie 跨端口共享，token 不用重设）。</li>
+    <li>非法值 / 安全闸不满足 / 新端口被占 → 400，错误信息说明原因；监听迁移失败自动回滚。</li>
+  </ul>
+
+  <footer class="pager-nav">
+    <a href="nodes.html"><span class="dir">上一页</span>← 节点与验证</a>
+    <a href="faq.html"><span class="dir">下一页</span>排查 FAQ →</a>
+  </footer>
+  <div class="page-foot">ipproxy 代理池平台使用指南 · 与代码核对至 2026-12-10</div>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>

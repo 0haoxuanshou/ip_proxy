@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="/logo.png">
+<title>ipproxy 代理池管理</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171e2e; --border: #263049; --text: #dbe2f0;
+    --muted: #8492b0; --accent: #4f8cff; --ok: #2ecc8f; --warn: #f5b942; --bad: #ff5d6c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
+  .card .num { font-size: 26px; font-weight: 700; }
+  .card .lbl { color: var(--muted); font-size: 12px; }
+  .num.ok { color: var(--ok); } .num.warn { color: var(--warn); } .num.bad { color: var(--bad); }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .logo { height: 38px; width: 38px; border-radius: 9px; margin-right: 10px; vertical-align: middle; }
+  .topnav { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+  .topnav .spacer { flex: 1; }
+  .topnav button { margin-top: 2px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .group { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: #141c30; }
+  .group label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  button, select, input[type=text], input[type=number] {
+    background: #1d2740; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  input[type=text], input[type=number] { cursor: text; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  select { cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr:hover td { background: #1b2438; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 20px; font-size: 12px; }
+  .badge.available { background: rgba(46,204,143,.15); color: var(--ok); }
+  .badge.unverified { background: rgba(245,185,66,.15); color: var(--warn); }
+  .badge.unavailable { background: rgba(255,93,108,.15); color: var(--bad); }
+  .badge.queued { background: rgba(132,146,176,.15); color: var(--muted); }
+  .badge.running { background: rgba(79,140,255,.18); color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .row-actions button { padding: 2px 8px; font-size: 12px; }
+  #toast { position: fixed; top: 16px; right: 16px; z-index: 50; display: flex; flex-direction: column; gap: 8px; }
+  .toast-item { background: #22304e; border: 1px solid var(--accent); border-radius: 8px; padding: 10px 16px; max-width: 420px; word-break: break-all; }
+  .toast-item.err { border-color: var(--bad); }
+  #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; align-items: center; justify-content: center; }
+  #modal .box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; width: 560px; max-width: 92vw; }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; align-items: center; justify-content: center; }
+  .box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .box.wide { width: 1150px; max-width: 96vw; max-height: 86vh; overflow: auto; }
+  textarea { width: 100%; height: 200px; background: #10182a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .pager { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .statusline { font-size: 12px; color: var(--muted); margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); word-break: break-all; line-height: 1.8; }
+  .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  .cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px 12px; margin: 0; }
+  legend { color: var(--muted); font-size: 12px; padding: 0 6px; }
+  .cfg-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 7px 0; }
+  .cfg-row label { font-size: 12px; color: var(--muted); flex: 1; }
+  .cfg-row input[type=text], .cfg-row input[type=password], .cfg-row input[type=number] { width: 160px; padding: 4px 8px; }
+  .cfg-row input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
+  .cfg-wide { width: 100%; }
+  textarea.cfg { height: 64px; font-size: 12px; }
+  .hint { font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav">
+    <div>
+      <h1><img class="logo" src="/logo.png" alt="ipproxy logo">ipproxy 代理池管理</h1>
+      <div class="sub">HTTP 入口 <span class="mono" id="httpAddr">:28888</span> · SOCKS5 入口 <span class="mono" id="socksAddr">:28080</span> · 用户名路由：<span class="mono">session-xxx</span> 粘性 / <span class="mono">node-ID</span> 钉死</div>
+    </div>
+    <div class="spacer"></div>
+    <button onclick="openCfg()">运行配置</button>
+    <button onclick="openTasks()">任务执行<span id="taskBadge" class="muted"></span></button>
+    <button onclick="openLogs()">代理日志</button>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="num ok" id="cAvail">-</div><div class="lbl">可用节点</div></div>
+    <div class="card"><div class="num warn" id="cUnver">-</div><div class="lbl">未验证</div></div>
+    <div class="card"><div class="num bad" id="cUnavail">-</div><div class="lbl">不可用（5小时去重保留）</div></div>
+    <div class="card"><div class="num" id="cLatency">-</div><div class="lbl">可用平均延迟 ms</div></div>
+    <div class="card"><div class="num" id="cQuake">-</div><div class="lbl">今日 Quake 查询 / 预算</div></div>
+    <div class="card"><div class="num" id="cReqs">-</div><div class="lbl">入口请求 / 隧道</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <div class="group" title="数据导入：测绘拉取与手动导入">
+        <label>数据导入</label>
+        <button class="primary" onclick="fetchQuake()">拉取 Quake</button>
+        <button onclick="openImport()">导入节点</button>
+      </div>
+      <div class="group" title="节点校验：全量/分类复核与出口自检">
+        <label>节点校验</label>
+        <button onclick="validate('')">验证一轮（全部）</button>
+        <button onclick="validate('available')">复核可用</button>
+        <button onclick="validate('unverified')">验证未验证</button>
+        <button onclick="exitIP()">自检出口 IP</button>
+      </div>
+    </div>
+    <div class="statusline" id="maintStatus">-</div>
+  </div>
+
+  <div class="panel">
+    <div class="flex" style="margin-bottom:10px">
+      <select id="fState" onchange="loadNodes()">
+        <option value="">全部状态</option>
+        <option value="available">可用</option>
+        <option value="unverified">未验证</option>
+        <option value="unavailable">不可用</option>
+      </select>
+      <select id="fType" onchange="loadNodes()">
+        <option value="">全部类型</option>
+        <option value="http">http</option>
+        <option value="https">https</option>
+        <option value="socks5">socks5</option>
+      </select>
+      <select id="fCountry" onchange="loadNodes()">
+        <option value="">全部地区</option>
+      </select>
+      <input type="text" id="fQ" placeholder="搜索 IP / 出口 IP" onkeydown="if(event.key==='Enter')loadNodes()">
+      <button onclick="loadNodes()">刷新</button>
+      <div class="spacer"></div>
+      <span class="muted" id="totalLbl"></span>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>ID</th><th>节点地址</th><th>类型</th><th>状态</th><th>匿名性</th><th>出口 IP</th><th>地区</th><th>延迟</th>
+          <th>成功/失败</th><th>来源</th><th>最近验证</th><th>最近可用</th><th>操作</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button onclick="page(-1)">上一页</button>
+      <span class="muted" id="pageLbl"></span>
+      <button onclick="page(1)">下一页</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal">
+  <div class="box">
+    <h3 style="margin-top:0">导入节点</h3>
+    <p class="muted" style="font-size:12px">每行一个：<span class="mono">ip:port</span> / <span class="mono">ip:port:type</span> / <span class="mono">ip:port:type:user:pass</span> / <span class="mono">socks5://ip:port</span></p>
+    <textarea id="importText" placeholder="1.2.3.4:1080:socks5&#10;5.6.7.8:8080"></textarea>
+    <div class="flex" style="margin-top:12px">
+      <button class="primary" onclick="submitImport()">导入并验证</button>
+      <button onclick="closeImport()">取消</button>
+    </div>
+  </div>
+</div>
+  <div id="cfgModal" class="overlay" onclick="if(event.target===this)closeCfg()">
+  <div class="box wide">
+  <div style="margin-bottom:0">
+    <div class="flex" style="margin-bottom:10px">
+      <strong>运行配置</strong>
+      <span class="muted" style="font-size:12px">保存立即生效并写入数据库；监听地址热迁移无需重启；密钥类留空=不修改、勾置空=清除</span>
+      <div class="spacer"></div>
+      <button onclick="loadConfig()">重新加载</button>
+      <button class="primary" onclick="saveConfig()">保存配置</button>
+      <button onclick="closeCfg()">关闭</button>
+    </div>
+    <div class="cfg-grid">
+      <fieldset>
+        <legend>代理配置</legend>
+        <div class="cfg-row"><label>选路策略</label><select id="strategy" style="width:160px" onchange="applyPolicy()">
+          <option value="round_robin">round_robin 轮询</option>
+          <option value="random">random 随机</option>
+          <option value="latency">latency 低延迟</option>
+          <option value="sticky">sticky 粘性(按客户端+TTL)</option>
+        </select></div>
+        <div class="cfg-row"><label>rotate_every</label><input type="number" id="rotateEvery" min="0" style="width:160px" onchange="applyPolicy()" title="仅轮询类策略生效（每N次选路换节点）；粘性模式(session/sticky)下由TTL控制，此值不参与"></div>
+        <div class="cfg-row"><label>入口用户名</label><input type="text" id="cfgAuthUser"></div>
+        <div class="cfg-row"><label>入口密码</label><input type="password" id="cfgAuthPass" placeholder="留空保持不变"><label style="flex:0;white-space:nowrap"><input type="checkbox" id="cfgAuthPassClear"> 置空</label></div>
+        <div class="hint">勾选"置空"清除密码禁用鉴权（API 亦接受 off）；开启后用户名可用 session-xxx / node-ID 路由</div>
+        <div class="cfg-row"><label>拨号超时</label><input type="text" id="cfgDialTimeout" placeholder="8s"></div>
+        <div class="cfg-row"><label>失败重试次数 (0-5)</label><input type="number" id="cfgRetry" min="0" max="5"></div>
+        <div class="cfg-row"><label>隧道空闲超时</label><input type="text" id="cfgTunnelIdle" placeholder="10m"></div>
+        <div class="cfg-row"><label>粘性 TTL（session路由/sticky策略）</label><input type="text" id="cfgStickyTTL" placeholder="10m"></div>
+        <div class="cfg-row"><label>记录代理日志（页面可查）</label><input type="checkbox" id="cfgLogEnabled"></div>
+        <div class="hint">池空时自动本机直连转发（日志节点列显示"本机直连"）；选路过滤无匹配但池非空时仍拒绝，防绕过地区限制</div>
+        <div class="cfg-row"><label>选路国家</label><select id="cfgSelCountry" style="width:160px" onchange="updateSelHint()"><option value="">不限</option></select></div>
+        <div class="cfg-row"><label>选路城市</label><input type="text" id="cfgSelCity" placeholder="不限，如：杭州" oninput="updateSelHint()"></div>
+        <div class="cfg-row"><label>选路匿名度</label><select id="cfgSelAnon" style="width:160px" onchange="updateSelHint()"><option value="">不限</option><option value="elite">高匿</option><option value="anonymous">普匿</option><option value="transparent">透明</option></select></div>
+        <div class="cfg-row"><label>选路延迟 ≤ (ms)</label><input type="number" id="cfgSelLatency" min="0" style="width:160px" placeholder="0=不限" oninput="updateSelHint()"></div>
+        <div class="hint" id="selFilterHint">选路过滤：不限（从全部可用节点选）</div>
+        <div class="cfg-row"><label>HTTP 监听</label><input type="text" id="cfgHttpListen" placeholder="127.0.0.1:28888"></div>
+        <div class="cfg-row"><label>SOCKS5 监听</label><input type="text" id="cfgSocksListen" placeholder="127.0.0.1:28080"></div>
+        <div class="hint">监听地址保存后热迁移（无需重启，已建立连接不断）；非回环监听须先设入口密码</div>
+      </fieldset>
+      <fieldset>
+        <legend>管理面</legend>
+        <div class="cfg-row"><label>Admin 监听</label><input type="text" id="cfgAdminListen" placeholder="127.0.0.1:9090"></div>
+        <div class="cfg-row"><label>Admin token</label><input type="password" id="cfgAdminToken" placeholder="留空保持不变"><label style="flex:0;white-space:nowrap"><input type="checkbox" id="cfgAdminTokenClear"> 置空</label></div>
+        <div class="hint">勾选"置空"清除 token（API 亦接受 off）；非回环监听须设 token；Admin 地址变更后页面自动跳转新地址</div>
+      </fieldset>
+      <fieldset>
+        <legend>轮询配置</legend>
+        <div class="cfg-row"><label>轮询周期</label><input type="text" id="cfgRoundInterval" placeholder="60s"></div>
+        <div class="cfg-row"><label>可用节点复核间隔</label><input type="text" id="cfgAvailRecheck" placeholder="10m"></div>
+        <div class="cfg-row"><label>不可用复活探测间隔</label><input type="text" id="cfgUnavailRecheck" placeholder="60m"></div>
+        <div class="cfg-row"><label>不可用保留期(去重黑名单)</label><input type="text" id="cfgRetention" placeholder="5h"></div>
+        <div class="cfg-row"><label>单轮验证上限</label><input type="number" id="cfgMaxChecks" min="1" max="10000"></div>
+        <div class="cfg-row"><label>验证并发数 (1-500)</label><input type="number" id="cfgConcurrency" min="1" max="500"></div>
+        <div class="cfg-row"><label>单节点验证超时</label><input type="text" id="cfgValTimeout" placeholder="10s"></div>
+        <div class="cfg-row"><label>透明代理判不可用</label><input type="checkbox" id="cfgRejectTransparent"></div>
+        <div class="cfg-row"><label>匿名度探测 URL</label><input type="text" id="cfgAnonURL" placeholder="off 禁用"></div>
+        <div class="hint">须为明文 http 忠实回显服务（默认 http://httpbingo.org/headers；httpbin.org 会剥离代理头不可用；https 走 CONNECT 测不出注入）</div>
+        <label class="muted" style="font-size:12px">验证目标（每行一个 URL，期望状态码 200）</label>
+        <textarea id="cfgCheckURLs" class="cfg cfg-wide"></textarea>
+      </fieldset>
+      <fieldset>
+        <legend>Quake 拉取</legend>
+        <div class="cfg-row"><label>启用</label><input type="checkbox" id="cfgQuakeEnabled"></div>
+        <div class="cfg-row"><label>API token</label><input type="password" id="cfgQuakeToken" placeholder="留空保持不变"><label style="flex:0;white-space:nowrap"><input type="checkbox" id="cfgQuakeTokenClear"> 置空</label></div>
+        <div class="hint">token 存数据库（库文件权限0600）；置空后启动时回退环境变量 QUAKE_TOKEN</div>
+        <div class="cfg-row"><label>拉取周期</label><input type="text" id="cfgFetchInterval" placeholder="24h"></div>
+        <div class="cfg-row"><label>每页条数 (1-1000)</label><input type="number" id="cfgSizePerPage" min="1" max="1000"></div>
+        <div class="cfg-row"><label>页数上限 (1-50)</label><input type="number" id="cfgMaxPages" min="1" max="50"></div>
+        <div class="cfg-row"><label>每日查询预算 (1-1000)</label><input type="number" id="cfgBudget" min="1" max="1000"></div>
+        <label class="muted" style="font-size:12px">测绘语句 (dork)</label>
+        <textarea id="cfgQuakeQuery" class="cfg cfg-wide"></textarea>
+        <div class="hint">token 经环境变量 QUAKE_TOKEN 提供，不落库、页面不回显</div>
+      </fieldset>
+    </div>
+  </div>
+
+  </div>
+  </div>
+
+<div id="taskModal" class="overlay" onclick="if(event.target===this)closeTasks()">
+  <div class="box wide">
+    <div class="flex" style="margin-bottom:10px">
+      <strong>任务执行</strong>
+      <span class="muted" style="font-size:12px">单任务串行 · 全部排队执行 · 记录保留最近500条</span>
+      <div class="spacer"></div>
+      <span class="muted" id="taskQueueLbl"></span>
+      <button onclick="loadTasks()">刷新</button>
+      <button onclick="closeTasks()">关闭</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>ID</th><th>任务名称</th><th>状态</th><th>执行数据</th><th>排队时间</th><th>开始</th><th>耗时</th>
+        </tr></thead>
+        <tbody id="taskBody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button onclick="pageTasks(-1)">上一页</button>
+      <span class="muted" id="taskPageLbl"></span>
+      <button onclick="pageTasks(1)">下一页</button>
+    </div>
+  </div>
+</div>
+
+<div id="logModal" class="overlay" onclick="if(event.target===this)closeLogs()">
+  <div class="box wide">
+    <div class="flex" style="margin-bottom:10px">
+      <strong>代理日志</strong>
+      <span class="muted" style="font-size:12px">每请求/隧道转发记录 · 保留最近2000条</span>
+      <div class="spacer"></div>
+      <select id="plResult" onchange="plOffset=0;loadProxyLogs()"><option value="">全部结果</option><option value="ok">成功</option><option value="fail">失败</option></select>
+      <select id="plEntry" onchange="plOffset=0;loadProxyLogs()"><option value="">全部入口</option><option value="http">HTTP</option><option value="socks">SOCKS5</option></select>
+      <input type="text" id="plQ" placeholder="搜目标/节点/客户端" onkeydown="if(event.key==='Enter'){plOffset=0;loadProxyLogs()}">
+      <span class="muted" id="plTotalLbl"></span>
+      <button onclick="loadProxyLogs()">刷新</button>
+      <button onclick="closeLogs()">关闭</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>时间</th><th>入口</th><th>客户端</th><th>目标</th><th>节点</th><th>结果</th><th>状态/流量</th><th>耗时</th><th>尝试</th><th>错误</th>
+        </tr></thead>
+        <tbody id="plBody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button onclick="pagePl(-1)">上一页</button>
+      <span class="muted" id="plPageLbl"></span>
+      <button onclick="pagePl(1)">下一页</button>
+    </div>
+  </div>
+</div>
+
+<div id="authModal" class="overlay">
+  <div class="box" style="width:420px">
+    <h3 style="margin-top:0">管理面已启用 token</h3>
+    <p class="muted" style="font-size:12px">输入 Admin token 继续（保存在本浏览器 cookie，仅本机 host 共享）</p>
+    <input type="password" id="authToken" style="width:100%" placeholder="Admin token" onkeydown="if(event.key==='Enter')submitAuth()">
+    <div class="flex" style="margin-top:12px">
+      <button class="primary" onclick="submitAuth()">进入</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let offset = 0, limit = 50, total = 0, modalOpen = false;
+
+function toast(msg, isErr) {
+  const d = document.createElement('div');
+  d.className = 'toast-item' + (isErr ? ' err' : '');
+  d.textContent = msg;
+  $('toast').appendChild(d);
+  setTimeout(() => d.remove(), 5000);
+}
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (r.status === 401) {
+    $('authModal').style.display = 'flex';
+    throw new Error('需要 Admin token');
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+function setAdminCookie(v) {
+  if (v) {
+    document.cookie = 'ipproxy_admin=' + encodeURIComponent(v) + '; path=/; SameSite=Strict; max-age=31536000';
+  } else {
+    document.cookie = 'ipproxy_admin=; path=/; SameSite=Strict; max-age=0';
+  }
+}
+function submitAuth() {
+  const v = $('authToken').value.trim();
+  if (!v) return;
+  setAdminCookie(v);
+  $('authModal').style.display = 'none';
+  $('authToken').value = '';
+  loadConfig(); refreshAll();
+}
+function zhInfo(s) {
+  return String(s)
+    .replace('available:', '可用复核:').replace('unavailable:', '复活探测:').replace('unverified:', '未验证首检:')
+    .replace('round:', '轮询:').replace('manual:', '手动:').replace('fetch:', '拉取:')
+    .replace(/checked/g, '检查').replace(/ ok/g, ' 通过').replace(/ fail/g, ' 失败').replace(/purged/g, '清理');
+}
+function updateSelHint() {
+  const c = $('cfgSelCountry').value, ci = $('cfgSelCity').value.trim(), a = $('cfgSelAnon').value;
+  const lat = parseInt($('cfgSelLatency').value || '0');
+  const anonZh = {elite:'高匿', anonymous:'普匿', transparent:'透明'};
+  if (!c && !ci && !a && !lat) { $('selFilterHint').textContent = '选路过滤：不限（从全部可用节点选）'; return; }
+  const parts = [];
+  if (c) parts.push('国家=' + c);
+  if (ci) parts.push('城市=' + ci);
+  if (a) parts.push('匿名度=' + (anonZh[a] || a));
+  if (lat > 0) parts.push('延迟≤' + lat + 'ms');
+  $('selFilterHint').textContent = '选路过滤：' + parts.join(' · ') + '（仅从匹配的可用节点选路，无匹配时返回503）';
+}
+function regionLabel(n) {
+  if (!n.country) return '<span class="muted">-</span>';
+  if (n.country !== '中国') return n.country;
+  const parts = [n.country, n.province, n.city].filter((v, i, a) => v && a.indexOf(v) === i);
+  return parts.join('·');
+}
+function fmtFull(ts) {
+  if (!ts) return '-';
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+    p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function fmtTime(ts) {
+  if (!ts || ts <= 0) return '从未';
+  const d = new Date(ts * 1000);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 90) return Math.round(diff) + 's 前';
+  if (diff < 5400) return Math.round(diff / 60) + 'min 前';
+  return d.toLocaleString('zh-CN', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'});
+}
+async function loadStats() {
+  try {
+    const s = await api('/api/stats');
+    const bs = s.pool.by_state || {};
+    $('cAvail').textContent = bs.available || 0;
+    $('cUnver').textContent = bs.unverified || 0;
+    $('cUnavail').textContent = bs.unavailable || 0;
+    $('cLatency').textContent = s.pool.avg_latency_ms || '-';
+    $('cQuake').textContent = (s.maintainer.quake_queries_today ?? '-') + ' / ' + (s.maintainer.quake_budget ?? '-');
+    $('cReqs').textContent = (s.proxy.requests || 0) + ' / ' + (s.proxy.tunnels || 0);
+    window.__countries = s.countries || [];
+    const fc = $('fCountry'), cur = fc.value;
+    fc.innerHTML = '<option value="">全部地区</option>' + window.__countries.map(c => '<option value="' + c + '">' + c + '</option>').join('');
+    fc.value = cur;
+    // 配置弹窗打开时不重建其下拉，避免打断编辑
+    if ($('cfgModal').style.display !== 'flex') fillCfgCountries();
+    const tk = s.maintainer.tasks || {};
+    $('taskBadge').textContent = tk.running ? '（执行中#' + tk.running.id + '）' : (tk.queued ? '（排队' + tk.queued + '）' : '');
+    let st = '维护状态：' + (tk.running ? '任务执行中 #' + tk.running.id : '空闲') +
+      ' · 上轮 ' + fmtTime(s.maintainer.last_round) +
+      ' · 上次拉取 ' + fmtTime(s.maintainer.last_fetch);
+    const due = s.maintainer.due_now || 0, nd = s.maintainer.next_due || 0;
+    st += ' · 当前到期 ' + due + ' 个';
+    if (due === 0 && nd > 0) st += ' · 下个任务 ' + new Date(nd * 1000).toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    if (s.maintainer.last_info) st += ' · ' + zhInfo(s.maintainer.last_info);
+    $('maintStatus').textContent = st;
+  } catch (e) { /* 静默，下轮重试 */ }
+}
+async function loadNodes() {
+  const p = new URLSearchParams({state: $('fState').value, type: $('fType').value, country: $('fCountry').value, q: $('fQ').value, limit, offset});
+  try {
+    const j = await api('/api/nodes?' + p);
+    total = j.total;
+    $('totalLbl').textContent = '共 ' + total + ' 个节点';
+    $('pageLbl').textContent = total ? (offset + 1) + '-' + Math.min(offset + limit, total) + ' / ' + total : '0 / 0';
+    const tb = $('tbody');
+    tb.innerHTML = '';
+    for (const n of j.nodes) {
+      const tr = document.createElement('tr');
+      const stateZh = {available:'可用', unverified:'未验证', unavailable:'不可用'}[n.state] || n.state;
+      const anonZh = {elite:'高匿', anonymous:'普匿', transparent:'透明', unknown:'未知'};
+      const anonCls = {elite:'available', anonymous:'unverified', transparent:'unavailable'};
+      const anonCell = n.anonymity && n.anonymity !== 'unknown'
+        ? '<span class="badge ' + (anonCls[n.anonymity]||'') + '" title="' + n.anonymity + '">' + (anonZh[n.anonymity]||n.anonymity) + '</span>'
+        : '<span class="muted">' + (n.anonymity === 'unknown' ? '未知' : '-') + '</span>';
+      tr.innerHTML =
+        '<td class="mono">' + n.id + '</td>' +
+        '<td class="mono">' + n.ip + ':' + n.port + (n.username ? ' 🔑' : '') + '</td>' +
+        '<td>' + n.type + '</td>' +
+        '<td><span class="badge ' + n.state + '">' + stateZh + '</span></td>' +
+        '<td>' + anonCell + '</td>' +
+        '<td class="mono">' + (n.exit_ip || '-') + '</td>' +
+        '<td>' + regionLabel(n) + '</td>' +
+        '<td>' + (n.latency_ms ? n.latency_ms + 'ms' : '-') + '</td>' +
+        '<td class="muted">' + n.success_count + ' / ' + n.fail_count + '</td>' +
+        '<td>' + n.source + '</td>' +
+        '<td class="muted">' + fmtTime(n.last_check_at) + '</td>' +
+        '<td class="mono muted">' + (n.last_available_at ? fmtFull(n.last_available_at) : '-') + '</td>' +
+        '<td class="row-actions"><button onclick="checkNode(' + n.id + ')">验证</button> <button class="danger" onclick="delNode(' + n.id + ')">删除</button></td>';
+      tb.appendChild(tr);
+    }
+  } catch (e) { toast('加载节点失败: ' + e.message, true); }
+}
+function page(d) {
+  offset = Math.max(0, Math.min(offset + d * limit, Math.max(0, total - 1)));
+  loadNodes();
+}
+async function fetchQuake() {
+  try { await api('/api/fetch/quake', {method:'POST'}); toast('Quake 拉取已触发（受每日预算约束）'); setTimeout(refreshAll, 3000); }
+  catch (e) { toast(e.message, true); }
+}
+async function validate(state) {
+  try { await api('/api/validate', {method:'POST', body: JSON.stringify({state})}); toast('验证已触发' + (state ? '（' + state + '）' : '')); setTimeout(refreshAll, 3000); }
+  catch (e) { toast(e.message, true); }
+}
+async function exitIP() {
+  toast('正在经池子出网自检…');
+  try { const j = await api('/api/exitip'); toast('当前出口 IP: ' + j.exit_ip + '（节点 #' + j.node_id + ' ' + j.node + '）'); }
+  catch (e) { toast('自检失败: ' + e.message, true); }
+}
+async function checkNode(id) {
+  try { await api('/api/nodes/' + id + '/check', {method:'POST'}); toast('节点 #' + id + ' 复核已触发'); setTimeout(loadNodes, 2500); }
+  catch (e) { toast(e.message, true); }
+}
+async function delNode(id) {
+  if (!confirm('删除节点 #' + id + '？')) return;
+  try { await api('/api/nodes/' + id, {method:'DELETE'}); loadNodes(); loadStats(); }
+  catch (e) { toast(e.message, true); }
+}
+async function applyPolicy() {
+  try {
+    await api('/api/config', {method:'PUT', body: JSON.stringify({proxy: {strategy: $('strategy').value, rotate_every: parseInt($('rotateEvery').value || '0')}})});
+    toast('策略已更新: ' + $('strategy').value);
+  } catch (e) { toast(e.message, true); }
+}
+async function loadConfig() {
+  try {
+    const c = await api('/api/config');
+    const p = c.proxy, m = c.maintainer, v = m.validator, q = c.sources.quake;
+    $('strategy').value = p.strategy;
+    $('rotateEvery').value = p.rotate_every;
+    $('cfgAuthUser').value = p.auth.username;
+    $('cfgAuthPass').value = '';
+    $('cfgDialTimeout').value = p.dial_timeout;
+    $('cfgRetry').value = p.retry;
+    $('cfgTunnelIdle').value = p.tunnel_idle_timeout;
+    $('cfgStickyTTL').value = p.sticky_ttl;
+    $('cfgLogEnabled').checked = p.log_enabled;
+    $('cfgSelCountry').value = (p.selection || {}).country || '';
+    $('cfgSelCity').value = (p.selection || {}).city || '';
+    $('cfgSelAnon').value = (p.selection || {}).anonymity || '';
+    $('cfgSelLatency').value = (p.selection || {}).max_latency_ms || 0;
+    updateSelHint();
+    $('cfgHttpListen').value = p.http_listen;
+    $('cfgSocksListen').value = p.socks_listen;
+    $('httpAddr').textContent = p.http_listen;
+    $('socksAddr').textContent = p.socks_listen;
+    $('cfgAdminListen').value = c.admin.listen;
+    $('cfgAdminToken').value = '';
+    $('cfgAuthPassClear').checked = false;
+    $('cfgAdminTokenClear').checked = false;
+    $('cfgRoundInterval').value = m.round_interval;
+    $('cfgAvailRecheck').value = m.available_recheck;
+    $('cfgUnavailRecheck').value = m.unavailable_recheck;
+    $('cfgRetention').value = m.unavailable_retention;
+    $('cfgMaxChecks').value = m.max_checks_per_round;
+    $('cfgConcurrency').value = v.concurrency;
+    $('cfgValTimeout').value = v.timeout;
+    $('cfgRejectTransparent').checked = v.reject_transparent;
+    $('cfgAnonURL').value = v.anonymity_url;
+    $('cfgCheckURLs').value = (v.check_urls || []).map(u => u.url).join('\n');
+    $('cfgQuakeEnabled').checked = q.enabled;
+    $('cfgQuakeToken').value = '';
+    $('cfgQuakeTokenClear').checked = false;
+    $('cfgFetchInterval').value = q.fetch_interval;
+    $('cfgSizePerPage').value = q.size_per_page;
+    $('cfgMaxPages').value = q.max_pages;
+    $('cfgBudget').value = q.max_queries_per_day;
+    $('cfgQuakeQuery').value = q.query;
+  } catch (e) { toast('加载配置失败: ' + e.message, true); }
+}
+async function saveConfig() {
+  const body = {
+    proxy: {
+      auth_username: $('cfgAuthUser').value,
+      dial_timeout: $('cfgDialTimeout').value,
+      retry: parseInt($('cfgRetry').value || '0'),
+      tunnel_idle_timeout: $('cfgTunnelIdle').value,
+      sticky_ttl: $('cfgStickyTTL').value,
+      log_enabled: $('cfgLogEnabled').checked,
+      http_listen: $('cfgHttpListen').value.trim(),
+      socks_listen: $('cfgSocksListen').value.trim(),
+      selection: {
+        country: $('cfgSelCountry').value,
+        city: $('cfgSelCity').value.trim(),
+        anonymity: $('cfgSelAnon').value,
+        max_latency_ms: parseInt($('cfgSelLatency').value || '0'),
+      },
+    },
+    admin: {
+      listen: $('cfgAdminListen').value.trim(),
+    },
+    maintainer: {
+      round_interval: $('cfgRoundInterval').value,
+      available_recheck: $('cfgAvailRecheck').value,
+      unavailable_recheck: $('cfgUnavailRecheck').value,
+      unavailable_retention: $('cfgRetention').value,
+      max_checks_per_round: parseInt($('cfgMaxChecks').value || '500'),
+      validator: {
+        concurrency: parseInt($('cfgConcurrency').value || '50'),
+        timeout: $('cfgValTimeout').value,
+        reject_transparent: $('cfgRejectTransparent').checked,
+        anonymity_url: $('cfgAnonURL').value,
+      },
+    },
+    quake: {
+      enabled: $('cfgQuakeEnabled').checked,
+      fetch_interval: $('cfgFetchInterval').value,
+      size_per_page: parseInt($('cfgSizePerPage').value || '100'),
+      max_pages: parseInt($('cfgMaxPages').value || '5'),
+      max_queries_per_day: parseInt($('cfgBudget').value || '10'),
+      query: $('cfgQuakeQuery').value,
+    },
+  };
+  if ($('cfgAuthPassClear').checked) body.proxy.auth_password = '';
+  else if ($('cfgAuthPass').value !== '') body.proxy.auth_password = $('cfgAuthPass').value;
+  if ($('cfgAdminTokenClear').checked) body.admin.token = '';
+  else if ($('cfgAdminToken').value !== '') body.admin.token = $('cfgAdminToken').value;
+  if ($('cfgQuakeTokenClear').checked) body.quake.token = '';
+  else if ($('cfgQuakeToken').value !== '') body.quake.token = $('cfgQuakeToken').value;
+  const urls = $('cfgCheckURLs').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (urls.length) body.maintainer.validator.check_urls = urls.map(u => ({url: u, expect_status: 200}));
+  try {
+    const j = await api('/api/config', {method:'PUT', body: JSON.stringify(body)});
+    // token 变更同步会话 cookie，避免设完 token 后页面自锁 401
+    if (body.admin && body.admin.token !== undefined) {
+      setAdminCookie(body.admin.token === 'off' ? '' : body.admin.token);
+    }
+    toast('配置已保存并生效' + (j.persisted ? '，已写入数据库' : '（仅内存生效' + (j.persist_error ? '：' + j.persist_error : '') + '）'));
+    $('cfgAuthPassClear').checked = false;
+    $('cfgAdminTokenClear').checked = false;
+    $('cfgQuakeTokenClear').checked = false;
+    if (j.admin_listen && j.admin_listen !== location.host) {
+      toast('Admin 地址已迁移到 ' + j.admin_listen + '，3秒后自动跳转…');
+      setTimeout(() => { location.href = 'http://' + j.admin_listen + '/'; }, 3000);
+      return;
+    }
+    loadConfig(); loadStats();
+  } catch (e) { toast('保存失败: ' + e.message, true); }
+}
+function openImport() { modalOpen = true; $('modal').style.display = 'flex'; }
+function closeImport() { modalOpen = false; $('modal').style.display = 'none'; }
+async function submitImport() {
+  try {
+    const j = await api('/api/nodes', {method:'POST', body: JSON.stringify({text: $('importText').value})});
+    toast('导入完成：新增 ' + j.added + '，更新 ' + j.updated + '，黑名单跳过 ' + j.skipped_unavailable + '，无效 ' + j.invalid);
+    $('importText').value = '';
+    closeImport();
+    setTimeout(refreshAll, 2000);
+  } catch (e) { toast(e.message, true); }
+}
+const taskTypeZh = {fetch_quake:'Quake拉取', validate_round:'验证轮', validate_state:'状态验证', check_node:'节点复核'};
+const taskTriggerZh = {auto:'定时', manual:'手动', feedback:'反馈', import:'导入', fetch:'拉取'};
+const taskStatusZh = {queued:'排队中', running:'执行中', success:'成功', failed:'失败'};
+const roundStateZh = {unverified:'未验证首检', available:'可用节点复核', unavailable:'不可用复活探测'};
+// 任务名称 = 触发来源 + 类别，手动/定时一目了然
+function taskName(t) {
+  const trig = taskTriggerZh[t.trigger] || t.trigger;
+  let name;
+  if (t.type === 'fetch_quake') name = 'Quake拉取';
+  else if (t.type === 'validate_round') name = roundStateZh[t.detail] || '验证轮';
+  else if (t.type === 'validate_state') name = t.detail ? (roundStateZh[t.detail] || t.detail) : '全量验证';
+  else if (t.type === 'check_node') name = '节点复核 #' + t.detail;
+  else name = t.type;
+  const isManual = t.trigger === 'manual';
+  return '<span class="badge ' + (isManual ? 'unverified' : 'queued') + '" style="margin-right:6px">' + trig + '</span>' + name;
+}
+function taskResultText(t) {
+  if (t.status === 'failed') return '<span style="color:var(--bad)">' + (t.error || '未知错误') + '</span>';
+  if (!t.result) return '<span class="muted">-</span>';
+  try {
+    const r = JSON.parse(t.result);
+    if (t.type === 'fetch_quake') return '取回 ' + (r.fetched ?? 0) + ' · 新增 ' + (r.added ?? 0) + ' · 黑名单跳过 ' + (r.skipped_unavailable ?? 0);
+    if (r.checked !== undefined) return '检查 ' + r.checked + ' · 通过 ' + r.ok + ' · 失败 ' + r.fail + (r.purged ? ' · 清理 ' + r.purged : '');
+    if (r.ok !== undefined) return (r.node || '') + ' → ' + (r.ok ? '通过' : '失败') + (r.anonymity ? ' · ' + r.anonymity : '') + (r.region ? ' · ' + r.region : '') + (r.reason ? ' · ' + r.reason : '');
+    return t.result.slice(0, 100);
+  } catch (e) { return t.result.slice(0, 100); }
+}
+function taskDur(t) {
+  if (!t.started_at) return '-';
+  const end = t.finished_at || Math.floor(Date.now() / 1000);
+  const d = end - t.started_at;
+  return d < 60 ? d + 's' : Math.floor(d / 60) + 'm' + (d % 60) + 's';
+}
+let taskOffset = 0, taskTotal = 0;
+const taskLimit = 10;
+function pageTasks(d) {
+  taskOffset = Math.max(0, Math.min(taskOffset + d * taskLimit, Math.max(0, taskTotal - 1)));
+  loadTasks();
+}
+async function loadTasks() {
+  try {
+    const j = await api('/api/tasks?limit=' + taskLimit + '&offset=' + taskOffset);
+    taskTotal = j.total || 0;
+    $('taskPageLbl').textContent = taskTotal ? (taskOffset + 1) + '-' + Math.min(taskOffset + taskLimit, taskTotal) + ' / ' + taskTotal : '0 / 0';
+    const st = j.status || {};
+    $('taskQueueLbl').textContent = '排队 ' + (st.queued ?? 0) + ' 个' + (st.running ? ' · 执行中: #' + st.running.id + ' ' + (taskTypeZh[st.running.type] || st.running.type) : ' · 空闲');
+    const tb = $('taskBody');
+    tb.innerHTML = '';
+    for (const t of j.tasks) {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="mono">' + t.id + '</td>' +
+        '<td>' + taskName(t) + '</td>' +
+        '<td><span class="badge ' + t.status + '">' + (taskStatusZh[t.status] || t.status) + '</span></td>' +
+        '<td>' + taskResultText(t) + '</td>' +
+        '<td class="muted">' + fmtTime(t.created_at) + '</td>' +
+        '<td class="mono muted">' + fmtFull(t.started_at) + '</td>' +
+        '<td>' + taskDur(t) + '</td>';
+      tb.appendChild(tr);
+    }
+  } catch (e) { /* 静默，下轮重试 */ }
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let plOffset = 0, plTotal = 0;
+const plLimit = 20;
+function pagePl(d) {
+  plOffset = Math.max(0, Math.min(plOffset + d * plLimit, Math.max(0, plTotal - 1)));
+  loadProxyLogs();
+}
+function fmtBytes(b) {
+  if (!b) return '-';
+  if (b < 1024) return b + 'B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + 'KB';
+  return (b / 1048576).toFixed(1) + 'MB';
+}
+async function loadProxyLogs() {
+  try {
+    const p = new URLSearchParams({result: $('plResult').value, entry: $('plEntry').value, q: $('plQ').value, limit: plLimit, offset: plOffset});
+    const j = await api('/api/proxylogs?' + p);
+    plTotal = j.total || 0;
+    $('plTotalLbl').textContent = '共 ' + plTotal + ' 条';
+    $('plPageLbl').textContent = plTotal ? (plOffset + 1) + '-' + Math.min(plOffset + plLimit, plTotal) + ' / ' + plTotal : '0 / 0';
+    const tb = $('plBody');
+    tb.innerHTML = '';
+    for (const e of j.logs) {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="mono muted">' + fmtFull(e.at) + '</td>' +
+        '<td>' + esc(e.entry) + '</td>' +
+        '<td class="mono muted">' + esc(e.client) + '</td>' +
+        '<td class="mono">' + esc((e.method ? e.method + ' ' : '') + e.target) + '</td>' +
+        '<td class="mono">' + (e.node_id ? '#' + e.node_id + ' ' + esc(e.node_addr) : (e.node_addr ? esc(e.node_addr) : '-')) + '</td>' +
+        '<td><span class="badge ' + (e.ok ? 'available' : 'unavailable') + '">' + (e.ok ? '成功' : '失败') + '</span></td>' +
+        '<td>' + (e.status ? e.status : fmtBytes(e.bytes)) + '</td>' +
+        '<td>' + e.latency_ms + 'ms</td>' +
+        '<td>' + e.attempts + '</td>' +
+        '<td class="muted" style="white-space:normal;max-width:260px">' + esc(e.err) + '</td>';
+      tb.appendChild(tr);
+    }
+  } catch (e) { /* 静默，下轮重试 */ }
+}
+function fillCfgCountries() {
+  const sc = $('cfgSelCountry'), scur = sc.value;
+  sc.innerHTML = '<option value="">不限</option>' + (window.__countries || []).map(c => '<option value="' + c + '">' + c + '</option>').join('');
+  sc.value = scur;
+}
+function openCfg() { $('cfgModal').style.display = 'flex'; fillCfgCountries(); loadConfig(); }
+function closeCfg() { $('cfgModal').style.display = 'none'; }
+function openTasks() { $('taskModal').style.display = 'flex'; loadTasks(); }
+function closeTasks() { $('taskModal').style.display = 'none'; }
+function openLogs() { $('logModal').style.display = 'flex'; loadProxyLogs(); }
+function closeLogs() { $('logModal').style.display = 'none'; }
+function refreshAll() {
+  loadStats();
+  if ($('taskModal').style.display === 'flex') loadTasks();
+  if ($('logModal').style.display === 'flex') loadProxyLogs();
+  if (!modalOpen) loadNodes();
+}
+loadConfig();
+refreshAll();
+setInterval(refreshAll, 5000);
+</script>
+</body>
+</html>

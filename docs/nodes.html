@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>节点与验证 · ipproxy 代理池平台使用指南</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/logo.png">
+</head>
+<body>
+<nav class="sidebar">
+  <div class="brand"><a href="index.html"><img class="logo-img" src="assets/logo.png" alt="">ipproxy<span class="brand-sub">代理池平台 · 使用指南</span></a></div>
+  <div class="nav-links">
+    <a href="index.html">总览</a>
+    <a href="quickstart.html">快速开始</a>
+    <a href="clients.html">客户端接入</a>
+    <a href="admin.html">管理页</a>
+    <a href="nodes.html" class="active">节点与验证</a>
+    <a href="api.html">API 速查</a>
+    <a href="faq.html">排查 FAQ</a>
+  </div>
+  <div class="nav-foot">仅用于已授权测试任务的出口调度。<br>验证目标仅限无害回显服务。</div>
+</nav>
+
+<main class="content">
+  <header class="page-head">
+    <div class="kicker">使用指南 · 节点与验证</div>
+    <h1>节点从哪来，状态怎么变</h1>
+    <p class="lead">理解这部分，才能看懂页面状态、判断"节点为什么不可用"、知道池子质量靠什么保证。全部是使用者视角的行为说明。</p>
+  </header>
+
+  <h2>1. 节点来源</h2>
+  <div class="grid-2">
+    <div class="panel">
+      <h3 style="margin-top:0">手动导入</h3>
+      <p class="small">管理页「导入节点」粘贴文本，每行一个：<code>ip:port[:type][:user:pass]</code> 或 URL 形式。入库即"未验证"，自动排队验证。格式与去重规则见 <a href="admin.html#import">管理页 · 导入节点</a>。</p>
+    </div>
+    <div class="panel" id="quake">
+      <h3 style="margin-top:0">Quake 测绘拉取</h3>
+      <p class="small">「拉取 Quake」按钮手动触发，或按周期（默认 24h）自动拉取。token 管理页可配（存库），环境变量兜底。受每日积分预算硬约束。</p>
+    </div>
+  </div>
+
+  <h3>Quake 拉取的使用逻辑</h3>
+  <ul>
+    <li><b>token</b>：推荐管理页「Quake 拉取 → API token」填写，保存即存库（库文件权限 0600），页面不回显明文；环境变量 <code>QUAKE_TOKEN</code> 作兜底（页面置空后启动时回退读取，env 来源不落库）。两者都没配时拉取任务失败并提示 token 未设置，不影响手动导入与代理转发。</li>
+    <li><b>积分预算保护</b>：每日查询硬上限（默认 10 次），超限自动停拉并在管理面告警。统计卡片"今日 Quake 查询 / 预算"实时可见。</li>
+    <li><b>增量 + 去重</b>：只取增量数据；入库前本地去重，撞到保留期内的不可用节点直接黑名单跳过；重复节点只更新来源 / 时间戳，不重置状态。</li>
+    <li><b>类型映射</b>：测绘识别的服务指纹映射为节点类型（socks5 / http），映射不上的丢弃并计数。</li>
+    <li><b>dork 可改</b>：运行配置 → Quake 拉取 → 测绘语句。默认找"国内免认证 socks5"。</li>
+  </ul>
+  <div class="callout warn">
+    <div class="callout-title">预期管理：拉取只是补充弹药</div>
+    <p>测绘识别的"疑似代理"实际可中继比例通常很低（个位数百分比）。<b>验证模块才是池子质量的核心</b>——别指望拉一次就满池可用，拉回来大量节点验证后变"不可用"是正常现象。</p>
+  </div>
+
+  <h2>2. 验证做什么</h2>
+  <p>验证是<b>通过被测代理向回显服务发真实请求</b>（不是只 ping 端口）。一次验证同时产出：</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>产出</th><th>说明</th><th>在哪看</th></tr></thead>
+      <tbody>
+        <tr><td><b>可用性</b></td><td>任一验证目标通过（默认期望状态码 200）即通过；失败重试 1 次，重试仍败才计失败</td><td>节点「状态」列</td></tr>
+        <tr><td><b>出口 IP</b></td><td>回显服务返回的真实出口 IP（NAT 代理池常见节点 IP ≠ 出口 IP）</td><td>节点「出口 IP」列</td></tr>
+        <tr><td><b>延迟</b></td><td>验证请求耗时，供低延迟策略与延迟过滤使用</td><td>节点「延迟」列</td></tr>
+        <tr><td><b>地区标签</b></td><td>按国家打标，中国补省市</td><td>节点「地区」列 + 国家筛选</td></tr>
+        <tr><td><b>匿名度</b></td><td>高匿 / 普匿 / 透明 / 未知（见下文）</td><td>节点「匿名性」列</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>默认验证目标：<code>https://myip.ipip.net/json</code>（主）+ <code>http://httpbin.org/ip</code>（备），可在运行配置改。</li>
+    <li><b>验证目标只配无害回显服务或你自己控制的目标</b>，不要指向测试目标站点——验证流量也是真实请求。</li>
+    <li>验证流量与业务转发流量互不阻塞。</li>
+  </ul>
+
+  <h2>3. 三态生命周期</h2>
+  <div class="flow">
+    <div class="flow-box">新节点入库<small>导入 / 拉取</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><span class="badge unverified">未验证</span><small>等待首检</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box hl"><span class="badge available">可用</span><small>参与选路<br>定期全量复核</small></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><span class="badge unavailable">不可用</span><small>复核 / 复活探测失败<br>保留 5 小时后删除</small></div>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>状态</th><th>含义</th><th>使用者要知道的</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge unverified">未验证</span></td><td>新入库，还没验过</td><td>不参与选路；每轮轮询必验，尽快转正</td></tr>
+        <tr><td><span class="badge available">可用</span></td><td>最近一次验证通过</td><td>唯一参与选路的状态；定期全量复核，掉的及时踢出</td></tr>
+        <tr><td><span class="badge unavailable">不可用</span></td><td>验证 / 复核失败，或透明代理被拒</td><td>保留 5 小时：期间低频复活探测 + 兼作<b>去重黑名单</b>（重复拉取 / 导入直接跳过）；到期物理删除，此后再被拉取到按新节点重新验证</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>去重键 <code>ip+port+type</code>；重复导入不重置已有状态。</li>
+    <li>复活探测不设次数上限，保留窗口内持续尝试——节点"复活"后自动回到可用。</li>
+    <li>想立即确认某节点：节点行内「验证」按钮插队复核。</li>
+  </ul>
+
+  <h2>4. 轮询节奏与运行时反馈</h2>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>对象</th><th>默认节奏</th><th>检查范围</th></tr></thead>
+      <tbody>
+        <tr><td>未验证节点</td><td>每轮必验（轮周期 60s）</td><td>只验到期的新节点</td></tr>
+        <tr><td>可用节点</td><td>10m 触发</td><td><b>全量</b>复核所有可用节点</td></tr>
+        <tr><td>不可用节点</td><td>60m 触发</td><td><b>全量</b>复活探测，顺带清理超保留期节点</td></tr>
+        <tr><td>转发失败累计达阈值的节点</td><td>立即插队</td><td>单节点优先复核</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>"到期时间"只决定<b>触发时机</b>；可用复核与复活探测每次触发都检查该状态<b>所有</b>节点（任务内分批执行，不截断）。</li>
+    <li><b>运行时反馈闭环</b>：代理转发失败（拨号 / 握手 / 隧道早断）累计达阈值 → 插队复核 → 复核失败才正式打"不可用"。单次网络抖动不会误杀节点。</li>
+    <li><b>目标返回 4xx/5xx 不算节点失败</b>——目标拒绝不等于代理坏了。</li>
+    <li>以上间隔 / 并发 / 上限都可在「运行配置 → 轮询配置」调整，保存即生效。</li>
+  </ul>
+
+  <h2>5. 地区标签怎么来的</h2>
+  <ul>
+    <li><b>权威源</b>：验证回显服务自带的归属地信息，验证通过时给<b>出口 IP</b> 打标——NAT 代理（节点 IP ≠ 出口 IP）场景下这才是你真正出网的地区。</li>
+    <li><b>初始源</b>：Quake 拉取响应里的地区信息，入库时给<b>节点 IP</b> 打初始标签；重复导入只补空不覆盖。</li>
+    <li>显示如 <code>中国·浙江·杭州</code>（直辖市 / 港澳自动去重相邻重复）；节点表格可按国家筛选，选路过滤可按国家 / 城市限定。</li>
+  </ul>
+  <div class="callout tip">
+    <div class="callout-title">渗透选节点看"出口 IP 的地区"，不是节点 IP 的地区</div>
+    <p>验证通过后地区标签以出口 IP 归属地为准。要求"出口必须在某地区"时，用选路过滤的国家 / 城市条件，平台只从匹配节点选路，无匹配直接拒绝（不直连）。</p>
+  </div>
+
+  <h2 id="anonymity">6. 匿名度三级</h2>
+  <p>验证通过后，平台经代理向<b>明文 HTTP 回显服务</b>发探测请求，与直连基线对比，判断代理是否注入 / 泄漏客户端信息：</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>标签</th><th>目标站点能看到什么</th><th>平台处置</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge elite">高匿 elite</span></td><td>看不出你用了代理，更看不到真实 IP</td><td>仅打标签，不影响可用性</td></tr>
+        <tr><td><span class="badge anonymous">普匿 anonymous</span></td><td>看得出"经过代理"（代理痕迹头），但看不到真实 IP</td><td>仅打标签，不影响可用性</td></tr>
+        <tr><td><span class="badge transparent">透明 transparent</span></td><td><b>能看到你的真实 IP</b>（经 X-Forwarded-For 等头泄漏）</td><td><b>默认判不可用</b>（可在轮询配置关闭，慎用）</td></tr>
+        <tr><td><span class="badge unknown">未知 unknown</span></td><td>探测失败，无法判定</td><td>不定罪，不影响可用性</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li><b>探测 URL 要求</b>：必须是明文 http 且忠实回显请求头的服务（默认 <code>http://httpbingo.org/headers</code>）。httpbin.org 会剥离代理头测不出；https 回显走隧道无法注入头。填 <code>off</code> 禁用探测（全部打"未知"）。</li>
+    <li><b>选节点建议</b>：渗透优先 <span class="badge elite">高匿</span>；<span class="badge anonymous">普匿</span> 可用但目标能察觉代理存在；<span class="badge transparent">透明</span> 默认已被拒——若手动放行，真实 IP 会泄漏给目标。</li>
+    <li>选路过滤可按匿名度限定（如"只要高匿"），与地区 / 延迟条件叠加。</li>
+  </ul>
+
+  <footer class="pager-nav">
+    <a href="admin.html"><span class="dir">上一页</span>← 管理页</a>
+    <a href="api.html"><span class="dir">下一页</span>API 速查 →</a>
+  </footer>
+  <div class="page-foot">ipproxy 代理池平台使用指南 · 与代码核对至 2026-12-10</div>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>

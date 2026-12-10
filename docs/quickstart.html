@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快速开始 · ipproxy 代理池平台使用指南</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/logo.png">
+</head>
+<body>
+<nav class="sidebar">
+  <div class="brand"><a href="index.html"><img class="logo-img" src="assets/logo.png" alt="">ipproxy<span class="brand-sub">代理池平台 · 使用指南</span></a></div>
+  <div class="nav-links">
+    <a href="index.html">总览</a>
+    <a href="quickstart.html" class="active">快速开始</a>
+    <a href="clients.html">客户端接入</a>
+    <a href="admin.html">管理页</a>
+    <a href="nodes.html">节点与验证</a>
+    <a href="api.html">API 速查</a>
+    <a href="faq.html">排查 FAQ</a>
+  </div>
+  <div class="nav-foot">仅用于已授权测试任务的出口调度。<br>验证目标仅限无害回显服务。</div>
+</nav>
+
+<main class="content">
+  <header class="page-head">
+    <div class="kicker">使用指南 · 快速开始</div>
+    <h1>下载二进制，五分钟跑通</h1>
+    <p class="lead">平台以二进制发行：<a href="https://github.com/0haoxuanshou/ip_proxy/releases" target="_blank" rel="noopener">GitHub 仓库 ip_proxy 的 Releases</a> 里下载对应平台的文件，单文件、零依赖、零配置，跑起来就能用。源码暂不公开。</p>
+  </header>
+
+  <h2>1. 下载</h2>
+  <p>到 <a href="https://github.com/0haoxuanshou/ip_proxy/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> 下载最新版本，按平台选一个文件：</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>文件</th><th>平台</th></tr></thead>
+      <tbody>
+        <tr><td><code>ipproxy-darwin-arm64</code></td><td>macOS Apple Silicon（M1/M2/M3/M4）</td></tr>
+        <tr><td><code>ipproxy-darwin-amd64</code></td><td>macOS Intel</td></tr>
+        <tr><td><code>ipproxy-linux-amd64</code></td><td>Linux x86_64（静态链接，任意发行版）</td></tr>
+        <tr><td><code>ipproxy-linux-arm64</code></td><td>Linux ARM64（鲲鹏/飞腾/树莓派等）</td></tr>
+        <tr><td><code>ipproxy-windows-amd64.exe</code></td><td>Windows x64</td></tr>
+        <tr><td><code>ipproxy-windows-arm64.exe</code></td><td>Windows ARM64</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">不用装任何运行环境，数据库是内嵌的。下载后可用 <code>./ipproxy-&lt;平台&gt; -version</code> 核对版本。</p>
+
+  <h2>2. 启动（零配置）</h2>
+  <div class="tabs" data-tabs>
+    <div class="tab-btns">
+      <button data-tab="macos" class="active">macOS</button>
+      <button data-tab="linux">Linux</button>
+      <button data-tab="windows">Windows</button>
+    </div>
+
+    <div class="tab-panel active" data-tab-panel="macos">
+      <pre><code>chmod +x ipproxy-darwin-arm64
+# 浏览器/聊天工具下载的文件可能被 Gatekeeper 拦截，去掉隔离属性即可：
+xattr -d com.apple.quarantine ipproxy-darwin-arm64 2>/dev/null
+./ipproxy-darwin-arm64</code></pre>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="linux">
+      <pre><code>chmod +x ipproxy-linux-amd64
+./ipproxy-linux-amd64
+
+# 后台常驻：
+nohup ./ipproxy-linux-amd64 > /dev/null 2>&1 &</code></pre>
+      <details class="faq">
+        <summary>可选：注册成 systemd 服务（服务器长期跑）</summary>
+        <div class="faq-body">
+          <pre><code># /etc/systemd/system/ipproxy.service
+[Unit]
+Description=ipproxy proxy pool
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/ipproxy
+ExecStart=/opt/ipproxy/ipproxy-linux-amd64
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+          <p class="small muted">WorkingDirectory 决定数据目录位置，固定下来升级不丢数据。需要环境变量时加 <code>Environment=QUAKE_TOKEN=...</code>。</p>
+        </div>
+      </details>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="windows">
+      <pre><code># PowerShell
+.\ipproxy-windows-amd64.exe
+
+# 或 cmd
+ipproxy-windows-amd64.exe</code></pre>
+      <ul>
+        <li>首次运行防火墙弹窗选"允许专用网络"；仅本机使用可以拒绝，不影响 127.0.0.1 监听。</li>
+        <li>关闭终端窗口会结束前台进程。后台运行用 <code>Start-Process -WindowStyle Hidden</code>，或注册为服务（nssm 等）。</li>
+      </ul>
+    </div>
+  </div>
+
+  <p>启动后打开管理页：<b><a href="http://127.0.0.1:9090" target="_blank" rel="noopener">http://127.0.0.1:9090</a></b></p>
+  <div class="callout">
+    <div class="callout-title">真的不用配置文件</div>
+    <p>裸二进制全默认就能跑。数据（节点库 + 日志）落在<b>启动时工作目录</b>的 <code>./data/</code> 下——建议固定在一个目录启动，升级换二进制不丢数据。只有想改存储/日志路径或日志级别时，才可选写一份 <code>config.yaml</code>（仅这两项生效，改后重启）：</p>
+    <pre><code>storage:
+  sqlite_path: ./data/pool.db
+log:
+  level: info
+  file: ./data/ipproxy.log</code></pre>
+    <p>监听地址、入口密码、策略、轮询、Quake 等全部运行配置都在管理页维护，保存即生效、重启不丢。</p>
+  </div>
+
+  <h3>Quake token（可选）</h3>
+  <p>想用测绘拉取节点，两条路任选：</p>
+  <ul>
+    <li><b>推荐</b>：管理页「运行配置 → Quake 拉取 → API token」直接填，保存即存库（库文件权限 0600），页面不回显明文。</li>
+    <li>兜底：启动前设环境变量 <code>QUAKE_TOKEN</code>。页面 token 置空后，启动时回退读环境变量。</li>
+  </ul>
+  <p class="small muted">不配也能跑：手动导入节点与代理转发完全不受影响，只是拉取任务会失败并提示 token 未设置。</p>
+
+  <h2>3. 首次使用五步</h2>
+  <ol class="steps">
+    <li><strong>导入节点</strong>管理页「导入节点」粘贴节点文本（每行一个，如 <code>1.2.3.4:1080:socks5</code>），点「导入并验证」；或配好 token 后点「拉取 Quake」。格式详见 <a href="admin.html#import">管理页 · 导入节点</a>。</li>
+    <li><strong>等验证转正</strong>入库即 <span class="badge unverified">未验证</span>，自动排队验证。「任务执行」面板看进度，节点表格状态变 <span class="badge available">可用</span> 即可用。</li>
+    <li><strong>配客户端</strong>HTTP 代理填 <code>127.0.0.1:28888</code>，SOCKS5 填 <code>127.0.0.1:28080</code>。步骤详见 <a href="clients.html">客户端接入</a>。</li>
+    <li><strong>自检出口</strong>管理页点「自检出口 IP」，确认当前实际出口 IP 与所用节点。</li>
+    <li><strong>按需路由</strong>要固定出口用 <code>session-xxx</code> 账号，要钉死某节点用 <code>node-ID</code> 账号。<b>前提：先在运行配置里设置入口密码</b>（密码为空时用户名路由不生效）。</li>
+  </ol>
+
+  <h2>4. 快速自检</h2>
+  <p>手里还没节点，也能先确认平台活着、链路通着：</p>
+  <pre><code>curl http://127.0.0.1:9090/api/stats                        # 管理面存活
+curl -x http://127.0.0.1:28888 https://myip.ipip.net/json    # 代理入口出网</code></pre>
+  <p>池空时第二条走<b>本机直连兜底</b>，返回的是你自己的公网 IP——说明入口到出网的链路通了，但这不是匿名出口。正式用之前，导入节点或拉取一批，等验证转"可用"。</p>
+  <div class="callout warn">
+    <div class="callout-title">看到「本机直连」就停手</div>
+    <p>代理日志节点列写着"本机直连"时，你的真实 IP 正直接暴露给目标。对匿名性有要求的任务，先补节点再发流量。</p>
+  </div>
+
+  <h2>5. 升级与备份</h2>
+  <ul>
+    <li><b>升级</b>：停旧进程 → 下载新二进制替换 → <b>同一目录</b>启动。节点、任务、日志、运行配置都在 <code>data/pool.db</code>，无损保留。</li>
+    <li><b>备份 / 换机器</b>：拷走 <code>data/pool.db</code> 即可（建议停进程后拷，或连同 <code>-wal</code> / <code>-shm</code> 一起）。页面里配的 Quake token 也在库里，跟着走；环境变量方式的不落库，新机器要重设。</li>
+    <li><b>服务器对外提供代理</b>：管理页把监听改成 <code>0.0.0.0:28888</code> 等之前，<b>必须先设入口密码</b>（Admin 对外同理设 token）——安全闸强制，顺序反了保存会被拒。</li>
+  </ul>
+
+  <h2>6. 日常使用节奏</h2>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>时机</th><th>做什么</th></tr></thead>
+      <tbody>
+        <tr><td>开始任务前</td><td>看统计卡片"可用节点"数；点「自检出口 IP」确认出口不是本机直连</td></tr>
+        <tr><td>补充弹药</td><td>「导入节点」粘贴新节点，或「拉取 Quake」（受每日积分预算约束）</td></tr>
+        <tr><td>想控制换 IP 节奏</td><td>默认轮询即可；调 <code>rotate_every</code> 控制每 N 次选路换节点</td></tr>
+        <tr><td>要出口稳定</td><td>代理账号用 <code>session-xxx</code>，或切 <code>sticky</code> / <code>latency</code> 策略</td></tr>
+        <tr><td>限定出口地区</td><td>运行配置设选路过滤（国家 / 城市 / 匿名度 / 延迟）</td></tr>
+        <tr><td>出问题时</td><td>先看「任务执行」与「代理日志」两个面板，再查 <a href="faq.html">排查 FAQ</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer class="pager-nav">
+    <a href="index.html"><span class="dir">上一页</span>← 总览</a>
+    <a href="clients.html"><span class="dir">下一页</span>客户端接入 →</a>
+  </footer>
+  <div class="page-foot">ipproxy 代理池平台使用指南 · 与代码核对至 2026-12-10</div>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>

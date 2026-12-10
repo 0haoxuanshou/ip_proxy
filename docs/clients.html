@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客户端接入 · ipproxy 代理池平台使用指南</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/logo.png">
+</head>
+<body>
+<nav class="sidebar">
+  <div class="brand"><a href="index.html"><img class="logo-img" src="assets/logo.png" alt="">ipproxy<span class="brand-sub">代理池平台 · 使用指南</span></a></div>
+  <div class="nav-links">
+    <a href="index.html">总览</a>
+    <a href="quickstart.html">快速开始</a>
+    <a href="clients.html" class="active">客户端接入</a>
+    <a href="admin.html">管理页</a>
+    <a href="nodes.html">节点与验证</a>
+    <a href="api.html">API 速查</a>
+    <a href="faq.html">排查 FAQ</a>
+  </div>
+  <div class="nav-foot">仅用于已授权测试任务的出口调度。<br>验证目标仅限无害回显服务。</div>
+</nav>
+
+<main class="content">
+  <header class="page-head">
+    <div class="kicker">使用指南 · 客户端接入</div>
+    <h1>接入客户端，控制出口 IP</h1>
+    <p class="lead">核心机制一句话：<b>入口密码是共享密钥，用户名是路由指令</b>。Burp / Proxifier 不改任何插件，只改上游代理账号就能换 IP、保登录态、钉死节点。</p>
+  </header>
+
+  <h2>1. 入口鉴权与用户名路由</h2>
+  <p>鉴权只校验<b>密码</b>（共享密钥），<b>用户名不校验、任意填写</b>——用户名承载路由指令：</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>用户名</th><th>行为</th><th>典型场景</th></tr></thead>
+      <tbody>
+        <tr><td><code>pool</code>（或任意普通值）</td><td>走默认调度策略（轮询等，见下文）</td><td>扫描类流量，均匀分摊出口 IP</td></tr>
+        <tr><td><code>session-abc123</code></td><td>粘性会话：TTL 内（默认 10 分钟）同一 key 固定同一出口节点</td><td>保登录态、多步交互测试</td></tr>
+        <tr><td><code>node-42</code></td><td>钉死 42 号节点；节点不可用时直接报错，不回落</td><td>调试 / 复现某节点行为</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout danger">
+    <div class="callout-title">⚠ 关键前提：先设置入口密码</div>
+    <p>用户名路由<b>只在入口鉴权开启后生效</b>。入口密码为空时不鉴权，所有请求一律走默认策略，<code>session-</code> / <code>node-</code> 前缀会被忽略。要用路由，先到管理页「运行配置 → 代理配置」设置入口密码。</p>
+  </div>
+  <ul>
+    <li><code>session-</code> 后面的串任意取，同串即同会话；不同串互不影响，可并行开多个会话。</li>
+    <li><code>node-</code> 后面的数字是<b>节点表格里的 ID</b>，从管理页抄。</li>
+    <li>密码语义：留空保存 = 保持不变；勾选「置空」= 清除密码、关闭鉴权。</li>
+    <li>粘性 TTL 内节点被踢出（复核失败）时，会话会自动分配新节点——粘的是"可用节点"，不是无条件钉死。</li>
+  </ul>
+
+  <h2>2. 各客户端配置步骤</h2>
+  <div class="tabs" data-tabs>
+    <div class="tab-btns">
+      <button data-tab="burp" class="active">Burp Suite</button>
+      <button data-tab="proxifier">Proxifier</button>
+      <button data-tab="curl">curl / 扫描器</button>
+    </div>
+
+    <div class="tab-panel active" data-tab-panel="burp">
+      <ol class="steps">
+        <li><strong>添加上游代理</strong>User options → Upstream Proxy Servers → Add：Destination host 填 <code>*</code>（全部目标），Proxy host 填 <code>127.0.0.1</code>，Proxy port 填 <code>28888</code>。</li>
+        <li><strong>填代理账号（鉴权开启后）</strong>
+          <ul>
+            <li>普通扫描：<code>pool</code> / 入口密码</li>
+            <li>保登录态手工测试：<code>session-burp1</code> / 入口密码</li>
+            <li>复现某节点行为：<code>node-42</code> / 入口密码</li>
+          </ul>
+        </li>
+        <li><strong>保持抓包链路</strong>Burp 自身监听仍为 <code>127.0.0.1:8080</code>，浏览器指向 Burp，Burp 上游指向 ipproxy——抓包与出口调度两不误。</li>
+      </ol>
+      <div class="callout">
+        <div class="callout-title">HTTPS 目标的出口固定性</div>
+        <p>HTTPS 走 CONNECT 隧道，<b>隧道建立后出口 IP 天然固定</b>（一条连接一个节点）；普通 HTTP 请求每请求可选路。所以"登录态掉了"多发生在普通 HTTP 每请求选路的场景，用 <code>session-xxx</code> 账号即可解决。</p>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="proxifier">
+      <ol class="steps">
+        <li><strong>添加代理服务器</strong>Profile → Proxy Servers → Add：Address 填 <code>127.0.0.1</code>，Port 填 <code>28080</code>，Protocol 选 <b>SOCKS5</b>。</li>
+        <li><strong>填账号（鉴权开启后）</strong>勾选 Authentication，Username / Password 按路由表填写，如 <code>session-app1</code> / 入口密码。</li>
+        <li><strong>配规则</strong>Rules 里把目标应用（浏览器、微信、扫描器等）指到该代理。</li>
+      </ol>
+      <div class="callout">
+        <div class="callout-title">SOCKS5 的出口固定性</div>
+        <p>SOCKS5 入口按<b>连接</b>选路：一条 TCP 连接固定一个出口节点。粘性账号可让多条连接在 TTL 内共用同一节点。</p>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="curl">
+      <pre><code># HTTP 入口（无鉴权）
+curl -x http://127.0.0.1:28888 https://myip.ipip.net/json
+
+# HTTP 入口 + 用户名路由（鉴权开启后）
+curl -x http://session-task1:入口密码@127.0.0.1:28888 https://myip.ipip.net/json
+curl -x http://node-42:入口密码@127.0.0.1:28888 https://myip.ipip.net/json
+
+# SOCKS5 入口（--socks5-hostname 让域名在代理侧解析，防 DNS 泄漏）
+curl --socks5-hostname 127.0.0.1:28080 https://myip.ipip.net/json
+curl --socks5-hostname session-task1:入口密码@127.0.0.1:28080 https://myip.ipip.net/json</code></pre>
+      <p>扫描器（nuclei / xray 等）在 proxy 配置项填 <code>http://127.0.0.1:28888</code> 或 <code>socks5://127.0.0.1:28080</code> 即可。出口轮换由平台调度，扫描器无感知。</p>
+    </div>
+  </div>
+
+  <h2>3. 调度策略与轮换粒度</h2>
+  <p>「运行配置 → 代理配置」里切选路策略、调 <code>rotate_every</code>，保存即生效：</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>策略</th><th>行为</th><th>适用场景</th></tr></thead>
+      <tbody>
+        <tr><td><code>round_robin</code>（默认）</td><td>可用节点轮询</td><td>扫描类流量，均匀分摊出口 IP</td></tr>
+        <tr><td><code>random</code></td><td>随机选</td><td>简单打散</td></tr>
+        <tr><td><code>latency</code></td><td>随机抽 3 个取延迟最低</td><td>交互浏览、Burp 手工测试</td></tr>
+        <tr><td><code>sticky</code></td><td>按<b>客户端 IP</b> 自动粘性，TTL 内固定节点</td><td>不想改用户名又要出口稳定</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid-2">
+    <div class="panel">
+      <h3 style="margin-top:0"><code>rotate_every</code> · 轮换粒度</h3>
+      <p class="small">仅轮换类策略生效：每 N 次选路才换节点（0/1 = 每次换）。适合"每 5 个请求换一个 IP"的扫描节奏。</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0"><code>sticky_ttl</code> · 粘性时长（默认 10m）</h3>
+      <p class="small">粘性模式（<code>sticky</code> 策略按客户端、<code>session-xxx</code> 按显式 key）下，TTL 内固定同一节点；TTL 内 <code>rotate_every</code> 不参与，仅在会话新建/过期分配节点时走轮询。</p>
+    </div>
+  </div>
+  <p class="small muted">两个旋钮管不同阶段，互不冲突。显式路由优先于策略：<code>node-ID</code> 钉死绕过一切策略与过滤；<code>session-xxx</code> 在候选池内做粘性，不受全局策略影响。</p>
+
+  <h2>4. 选路过滤：只从符合条件的节点选路</h2>
+  <p>「运行配置 → 代理配置 → 选路过滤」四个条件，保存即热生效，对所有入口协议 / 策略一致：</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>条件</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>选路国家</td><td>下拉选择（来自池内节点已有地区标签），空 = 不限</td></tr>
+        <tr><td>选路城市</td><td>文本，如 <code>杭州</code>，空 = 不限</td></tr>
+        <tr><td>选路匿名度</td><td>高匿 / 普匿 / 透明，空 = 不限</td></tr>
+        <tr><td>选路延迟 ≤ (ms)</td><td>只选延迟达标的节点；<b>无延迟数据的节点会被排除</b>；0 = 不限</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout tip">
+    <div class="callout-title">示例</div>
+    <p>国家=中国 · 城市=杭州 · 匿名度=高匿 · 延迟≤200ms → 只从"中国杭州的高匿低延迟节点"里选路。渗透时要求出口在特定地区、且不能泄漏真实 IP，就用这组条件。</p>
+  </div>
+  <div class="callout warn">
+    <div class="callout-title">安全语义：无匹配 = 拒绝，不是直连</div>
+    <p>过滤无匹配但池内仍有可用节点时，返回 <b>503 拒绝</b>——防止地区限制被直连悄悄绕过、泄漏真实 IP。<code>node-ID</code> 钉死绕过过滤（显式指定优先）。不要为了"能出网"随手清空过滤条件。</p>
+  </div>
+
+  <h2>5. 池空与失败行为</h2>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>情况</th><th>平台行为</th></tr></thead>
+      <tbody>
+        <tr><td>池空（无任何可用节点）</td><td><b>本机直连兜底</b>：三个入口均直连目标，代理日志节点列显示"本机直连"</td></tr>
+        <tr><td>选路过滤无匹配（池非空）</td><td>503 拒绝，不直连（防绕过地区限制）</td></tr>
+        <tr><td><code>node-ID</code> 钉死的节点不可用</td><td>直接报错（显式指定优先于兜底）</td></tr>
+        <tr><td>上游拨号 / 握手失败</td><td>自动换下一节点重试，默认最多 2 次；仅在"请求字节尚未发往目标"阶段重试，避免 POST 重放副作用</td></tr>
+        <tr><td>目标返回 4xx/5xx / 目标 RST</td><td><b>不算节点失败</b>（目标拒绝 ≠ 代理坏了），如实转发 / 记录</td></tr>
+        <tr><td>节点运行时失败累计达阈值</td><td>维护模块<b>立即插队复核</b>，复核失败才正式打"不可用"，避免网络抖动误杀</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout danger">
+    <div class="callout-title">⚠ 直连兜底 = 真实 IP 暴露</div>
+    <p>池子空时你的真实 IP 会直接暴露给目标。对匿名性有要求的任务，<b>发业务流量前务必确认池内有可用节点</b>：看统计卡片、点「自检出口 IP」、或看代理日志有没有"本机直连"标记。</p>
+  </div>
+
+  <footer class="pager-nav">
+    <a href="quickstart.html"><span class="dir">上一页</span>← 快速开始</a>
+    <a href="admin.html"><span class="dir">下一页</span>管理页 →</a>
+  </footer>
+  <div class="page-foot">ipproxy 代理池平台使用指南 · 与代码核对至 2026-12-10</div>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>

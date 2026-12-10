@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理页 · ipproxy 代理池平台使用指南</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/logo.png">
+</head>
+<body>
+<nav class="sidebar">
+  <div class="brand"><a href="index.html"><img class="logo-img" src="assets/logo.png" alt="">ipproxy<span class="brand-sub">代理池平台 · 使用指南</span></a></div>
+  <div class="nav-links">
+    <a href="index.html">总览</a>
+    <a href="quickstart.html">快速开始</a>
+    <a href="clients.html">客户端接入</a>
+    <a href="admin.html" class="active">管理页</a>
+    <a href="nodes.html">节点与验证</a>
+    <a href="api.html">API 速查</a>
+    <a href="faq.html">排查 FAQ</a>
+  </div>
+  <div class="nav-foot">仅用于已授权测试任务的出口调度。<br>验证目标仅限无害回显服务。</div>
+</nav>
+
+<main class="content">
+  <header class="page-head">
+    <div class="kicker">使用指南 · Web 管理页</div>
+    <h1>管理页操作指南</h1>
+    <p class="lead">打开 <code>http://127.0.0.1:9090</code>。主页：统计卡片 → 工具栏 → 维护状态行 → 节点表格；右上角「运行配置」「任务执行」「代理日志」三个按钮各开一个弹窗，「导入节点」在工具栏里。</p>
+  </header>
+
+  <figure class="shot">
+    <div class="shot-frame"><img src="assets/main.png" alt="ipproxy 管理页主页：统计卡片、工具栏、维护状态行、节点表格"></div>
+    <figcaption>管理页主页，下面逐块讲。框内可滚动，<a href="assets/main.png" target="_blank" rel="noopener">打开原图</a>看细节。</figcaption>
+  </figure>
+
+  <h2>1. 进入与 Admin token 会话</h2>
+  <ul>
+    <li>Admin 未设 token（默认仅本机监听）：直接进。</li>
+    <li>设了 token：页面请求 401 时自动弹出 token 输入框，输入后进入（会话写入 cookie）。</li>
+    <li>凭证接受三种形式：<code>X-Admin-Token</code> 请求头、<code>?token=</code> 查询参数、浏览器 cookie（host 级跨端口共享，Admin 换端口后不丢）。</li>
+    <li>页面保存 token 时同步写会话，不会"设完 token 把自己锁在外面"。勾选「置空」清除 token。</li>
+  </ul>
+
+  <h2>2. 统计卡片与工具栏</h2>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>统计卡片</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>可用节点 / 未验证 / 不可用</td><td>三态计数。不可用节点保留 5 小时（兼作去重黑名单）后删除</td></tr>
+        <tr><td>可用平均延迟 ms</td><td>可用节点最近验证延迟均值，判断池子整体质量</td></tr>
+        <tr><td>今日 Quake 查询 / 预算</td><td>积分消耗与每日硬上限，超限自动停拉</td></tr>
+        <tr><td>入口请求 / 隧道</td><td>转发量计数（含直连兜底计数）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>按钮</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><b>运行配置</b>（标题栏右上）</td><td>打开运行配置弹窗（§7），选路策略也在这里切</td></tr>
+        <tr><td><b>拉取 Quake</b></td><td>手动触发一次 Quake 拉取任务（受每日积分预算约束）</td></tr>
+        <tr><td>验证一轮（全部）</td><td>手动全量验证任务（所有状态）</td></tr>
+        <tr><td>复核可用</td><td>只验 <span class="badge available">可用</span> 节点</td></tr>
+        <tr><td>验证未验证</td><td>只验 <span class="badge unverified">未验证</span> 节点</td></tr>
+        <tr><td><b>自检出口 IP</b></td><td>经当前池子实际出网一次，弹窗显示出口 IP 与所用节点——"我现在是谁"</td></tr>
+        <tr><td>导入节点</td><td>打开导入弹窗（见下文）</td></tr>
+        <tr><td>任务执行（标题栏右上）</td><td>打开任务面板，按钮徽章显示排队 / 执行中数量</td></tr>
+        <tr><td>代理日志（标题栏右上）</td><td>打开转发日志面板</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">主页工具栏分两组：数据导入（拉取 Quake / 导入节点）、节点校验（验证一轮 / 复核可用 / 验证未验证 / 自检出口 IP）。</p>
+  <p><b>维护状态行</b>：工具栏下方那行小字——空闲 / 忙碌、上轮与上次拉取时间、当前到期数、下个任务时间。开工前扫一眼就知道维护模块在不在干活。策略含义见 <a href="clients.html">客户端接入</a>。</p>
+
+  <h2>3. 节点表格</h2>
+  <ul>
+    <li><b>列</b>：ID / 节点地址 / 类型 / 状态 / 匿名性 / 出口 IP / 地区 / 延迟 / 成功失败计数 / 来源 / 最近验证 / 最近可用 / 操作。</li>
+    <li><b>筛选</b>：状态（全部 / 可用 / 未验证 / 不可用）、类型（http / https / socks5）、地区（国家下拉）、搜索框（IP / 出口 IP 模糊匹配）。</li>
+    <li><b>行内操作</b>：「验证」= 立即单节点复核（排队执行）；「删除」= 物理删除该节点。</li>
+    <li><b>分页</b>：上一页 / 下一页。</li>
+  </ul>
+  <div class="callout tip">
+    <div class="callout-title">节点 ID 就是路由用的 ID</div>
+    <p>想钉死某节点（<code>node-ID</code> 账号），从这里抄 ID。地区显示如 <code>中国·浙江·杭州</code>；匿名性显示高匿 / 普匿 / 透明 / 未知。</p>
+  </div>
+
+  <h2 id="import">4. 导入节点</h2>
+  <p>「导入节点」弹窗粘贴文本，每行一个节点，支持以下格式（自动识别，空行与 <code>#</code> 注释行忽略）：</p>
+  <pre><code>1.2.3.4:1080                      → http（类型缺省）
+1.2.3.4:1080:socks5               → 指定类型 http|https|socks5
+1.2.3.4:8080:user:pass            → http + 上游认证
+1.2.3.4:1080:socks5:user:pass     → 指定类型 + 上游认证
+socks5://user:pass@1.2.3.4:1080   → URL 形式 scheme://[user:pass@]ip:port
+http://5.6.7.8:8080</code></pre>
+  <p>点「导入并验证」后：</p>
+  <ul>
+    <li>入库即 <span class="badge unverified">未验证</span>，自动提交一轮验证任务（排队串行）。</li>
+    <li>去重键 <code>ip+port+type</code>：重复导入只更新来源 / 时间戳，<b>不重置已有状态</b>。</li>
+    <li>撞到保留期内（5 小时）的不可用节点 → <b>黑名单跳过</b>，不重置状态、不浪费验证。</li>
+    <li>结果提示：新增 X / 更新 X / 黑名单跳过 X / 无效 X。</li>
+  </ul>
+
+  <h2>5. 任务执行面板</h2>
+  <p>标题栏右上「任务执行」打开，按钮上挂着排队 / 执行中徽章（如"执行中#95"），不用点开也知道有没有活在跑。</p>
+  <figure class="shot">
+    <div class="shot-frame"><img src="assets/task.png" alt="任务执行弹窗：任务名称、来源徽章、状态、执行数据、排队与开始时间、耗时"></div>
+    <figcaption>任务执行弹窗。<a href="assets/task.png" target="_blank" rel="noopener">打开原图</a></figcaption>
+  </figure>
+  <p>所有拉取 / 验证动作统一为<b>任务</b>：排队串行执行、执行数据可查（保留最近 500 条），面板 5 秒自动刷新。</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>任务类型</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>Quake 拉取</td><td>从测绘拉取节点，入库后追加验证</td></tr>
+        <tr><td>未验证首检</td><td>轮询触发，只验到期的新节点</td></tr>
+        <tr><td>可用节点复核</td><td>轮询触发，<b>全量</b>检查所有可用节点，掉的踢出</td></tr>
+        <tr><td>不可用复活探测</td><td>轮询触发，<b>全量</b>检查所有不可用节点，顺带清理超保留期节点</td></tr>
+        <tr><td>手动指定状态验证</td><td>工具栏按钮触发，空 = 全量</td></tr>
+        <tr><td>单节点复核</td><td>节点行内「验证」按钮 / 运行时失败反馈触发</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li><b>任务名 = 触发来源徽章 + 类别名</b>，如"定时·可用节点复核""手动·节点复核 #12""导入·未验证首检"。来源：定时 / 手动 / 反馈 / 导入 / 拉取，一眼分清是谁触发的。</li>
+    <li><b>状态</b>：<span class="badge queued">排队</span> → <span class="badge running">执行中</span> → <span class="badge success">成功</span> / <span class="badge failed">失败</span>；记录排队 / 开始 / 结束时间、耗时、执行数据（检查数 / 通过 / 失败 / 新增 / 黑名单跳过 / 清理数）、错误原因。</li>
+    <li><b>排队与去重</b>：同类同明细的定时 / 反馈任务已有排队或执行中时不再重复入队；手动任务总是入队。队列满时新任务记失败。</li>
+    <li>重启时遗留的排队 / 执行中任务标记失败（"interrupted by restart"），属正常现象。</li>
+  </ul>
+  <div class="callout tip">
+    <div class="callout-title">排查习惯</div>
+    <p>点了按钮没反应 / 节点状态不变 → <b>先看任务面板</b>：是还在排队、执行中，还是失败（错误列有原因，如 token 未设置、验证目标不可达）。</p>
+  </div>
+
+  <h2>6. 代理日志面板</h2>
+  <p>标题栏右上「代理日志」打开。每请求 / 隧道级转发记录（保留最近 2000 条），分页 20 条/页，可筛选：结果（成功 / 失败）、入口（http / socks）、模糊搜索（目标 / 节点 / 客户端）。</p>
+  <figure class="shot">
+    <div class="shot-frame"><img src="assets/log.png" alt="代理日志弹窗：时间、入口、客户端、目标、节点、结果、状态流量、耗时、尝试次数"></div>
+    <figcaption>代理日志弹窗。<a href="assets/log.png" target="_blank" rel="noopener">打开原图</a></figcaption>
+  </figure>
+  <ul>
+    <li><b>字段</b>：时间、入口、客户端、方法+目标、节点（#ID+地址）、结果、HTTP 状态码 / 隧道字节数、耗时、尝试次数、错误原因。</li>
+    <li>池空直连时节点列显示<b>"本机直连"</b>——看到它就要警惕真实 IP 暴露。</li>
+    <li>开关：「运行配置 → 代理配置 → 记录代理日志」，页面可关。日志尽力而为，不阻塞转发。</li>
+  </ul>
+  <div class="callout warn">
+    <div class="callout-title">"成功"的语义是转发层成败</div>
+    <p>无节点 / 拨号全失败 / 鉴权失败 = 失败；<b>目标或上游返回的错误响应（如 502）属转发成功</b>，状态码列如实显示。看日志时别把目标 502 当成代理坏了——那是目标侧的问题。</p>
+  </div>
+
+  <h2 id="config">7. 运行配置（弹窗）</h2>
+  <p>标题栏右上「运行配置」打开。四组配置，<b>页面编辑 → 保存立即生效并持久化</b>，重启不丢。</p>
+  <figure class="shot">
+    <div class="shot-frame"><img src="assets/config.png" alt="运行配置弹窗：代理配置、管理面、轮询配置三组，保存配置按钮"></div>
+    <figcaption>运行配置弹窗（Quake 组在弹窗内往下滚）。<a href="assets/config.png" target="_blank" rel="noopener">打开原图</a></figcaption>
+  </figure>
+
+  <h3>① 代理配置</h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>项</th><th>默认</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>选路策略</td><td><code>round_robin</code></td><td>轮询 / 随机 / 低延迟 / 粘性，见 <a href="clients.html">客户端接入</a></td></tr>
+        <tr><td>rotate_every</td><td>0</td><td>轮换粒度：每 N 次选路换节点，仅轮换类策略生效</td></tr>
+        <tr><td>入口用户名</td><td><code>pool</code></td><td>默认账号名（约定展示用；鉴权实际只校验密码，用户名任意）</td></tr>
+        <tr><td>入口密码</td><td>空（不鉴权）</td><td>共享密钥；留空保存 = 不变，勾选「置空」= 清除并关闭鉴权。<b>开启后用户名路由才生效</b></td></tr>
+        <tr><td>拨号超时</td><td>8s</td><td>上游建连超时</td></tr>
+        <tr><td>失败重试次数</td><td>2（0–5）</td><td>拨号阶段失败自动换节点重试上限</td></tr>
+        <tr><td>隧道空闲超时</td><td>10m</td><td>隧道空闲断开时间</td></tr>
+        <tr><td>粘性 TTL</td><td>10m</td><td>session 路由 / sticky 策略的保持时长</td></tr>
+        <tr><td>记录代理日志</td><td>开</td><td>见上文代理日志面板</td></tr>
+        <tr><td>选路国家 / 城市 / 匿名度 / 延迟</td><td>不限</td><td>选路过滤，见 <a href="clients.html">客户端接入</a></td></tr>
+        <tr><td>HTTP 监听 / SOCKS5 监听</td><td>127.0.0.1:28888 / 28080</td><td><b>保存后热迁移，无需重启</b>，已建立连接不断</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>② 管理面</h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>项</th><th>默认</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>Admin 监听</td><td>127.0.0.1:9090</td><td>热迁移；地址变更后页面提示并 3 秒自动跳转新地址</td></tr>
+        <tr><td>Admin token</td><td>空</td><td>留空 = 不变，勾选「置空」= 清除；非回环监听必须设 token</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>③ 轮询配置（节点维护）</h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>项</th><th>默认</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>轮询周期</td><td>60s</td><td>调度循环周期，未验证节点每轮必验</td></tr>
+        <tr><td>可用节点复核间隔</td><td>10m</td><td>任一节点到期即触发<b>全量</b>复核</td></tr>
+        <tr><td>不可用复活探测间隔</td><td>60m</td><td>任一节点到期即触发<b>全量</b>复活探测</td></tr>
+        <tr><td>不可用保留期（去重黑名单）</td><td>5h</td><td>到期物理删除；期间拦截重复拉取 / 导入</td></tr>
+        <tr><td>单轮验证上限</td><td>500（1–10000）</td><td>任务内分批执行，不截断总量</td></tr>
+        <tr><td>验证并发数</td><td>50（1–500）</td><td>同时验证的节点数</td></tr>
+        <tr><td>单节点验证超时</td><td>10s</td><td>含失败重试 1 次</td></tr>
+        <tr><td>透明代理判不可用</td><td>开</td><td>防真实 IP 泄漏，见 <a href="nodes.html#anonymity">匿名度</a></td></tr>
+        <tr><td>匿名度探测 URL</td><td>http://httpbingo.org/headers</td><td>必须<b>明文 http 忠实回显</b>服务；<code>off</code> 禁用探测</td></tr>
+        <tr><td>验证目标</td><td>myip.ipip.net/json（主）+ httpbin.org/ip（备）</td><td>每行一个 URL，期望状态码 200；任一通过即算通过</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn">
+    <div class="callout-title">匿名度探测 URL 不要随手改</div>
+    <p>httpbin.org 会剥离代理头，永远测不出匿名度；https 回显走隧道，代理无法注入头。所以默认用 httpbingo.org 的<b>明文 http</b> /headers。改成 httpbin 或 https 地址会导致全池打标失真。</p>
+  </div>
+
+  <h3>④ Quake 拉取</h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>项</th><th>默认</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>启用</td><td>开</td><td>关闭后不再自动 / 手动拉取</td></tr>
+        <tr><td>API token</td><td>空</td><td>页面填写即存库（库文件权限 0600），不回显明文；留空 = 不变，勾选「置空」= 清除，启动时回退环境变量 <code>QUAKE_TOKEN</code></td></tr>
+        <tr><td>拉取周期</td><td>24h</td><td>自动拉取间隔（另有手动按钮）</td></tr>
+        <tr><td>每页条数</td><td>100（1–1000）</td><td>单页拉取量</td></tr>
+        <tr><td>页数上限</td><td>5（1–50）</td><td>单次拉取最多翻页数</td></tr>
+        <tr><td>每日查询预算</td><td>10（1–1000）</td><td><b>积分硬上限</b>，超限自动停拉并告警</td></tr>
+        <tr><td>测绘语句（dork）</td><td>免认证 socks5 · 国内节点</td><td>页面可改；token 配置见上行「API token」</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">默认 dork：<code>service:socks5 AND country: "CN" AND response:"No authentication"</code>。拉取逻辑与预期管理见 <a href="nodes.html#quake">节点与验证 · Quake</a>。</p>
+
+  <h3>保存语义与安全闸</h3>
+  <ul>
+    <li><b>密码 / token 类字段</b>：不填（缺省）= 不修改；勾选「置空」= 清除。防误清设计。</li>
+    <li><b>安全闸</b>：非回环代理监听强制入口密码、非回环 Admin 监听强制 Admin token，否则保存被拒绝。想给局域网 / 虚拟机用，<b>先设密码再改监听</b>。</li>
+    <li><b>监听热迁移</b>：保存时先试绑新地址（端口被占等问题当场暴露），成功后无缝切换，已建立连接不断；失败自动回滚，旧监听不受影响。</li>
+    <li><b>时长格式</b>：<code>8s</code> / <code>10m</code> / <code>5h</code> / <code>24h</code>。</li>
+    <li>保存提示"已写入数据库"= 持久化成功；若提示"仅内存生效"，说明写库失败（检查 data/ 目录权限），重启会丢本次修改。</li>
+  </ul>
+
+  <footer class="pager-nav">
+    <a href="clients.html"><span class="dir">上一页</span>← 客户端接入</a>
+    <a href="nodes.html"><span class="dir">下一页</span>节点与验证 →</a>
+  </footer>
+  <div class="page-foot">ipproxy 代理池平台使用指南 · 与代码核对至 2026-12-10</div>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>
