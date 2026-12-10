@@ -50,4 +50,22 @@
     try { document.execCommand('copy'); done(); } catch (e) { /* 忽略 */ }
     document.body.removeChild(ta);
   }
+
+  // 深浅色切换：选择存 localStorage，下次打开记住
+  var themeBtn = document.getElementById('themeToggle');
+  if (themeBtn) {
+    var current = function () {
+      return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    };
+    var label = function () {
+      themeBtn.title = current() === 'light' ? '切换到深色' : '切换到浅色';
+    };
+    themeBtn.addEventListener('click', function () {
+      var next = current() === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('ipproxy-theme', next); } catch (e) { /* 忽略 */ }
+      label();
+    });
+    label();
+  }
 })();

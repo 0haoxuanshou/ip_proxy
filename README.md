@@ -13,22 +13,25 @@
 | SOCKS5 代理 | `127.0.0.1:28080` | Proxifier、浏览器、curl `--socks5-hostname` |
 | Web 管理页 | `http://127.0.0.1:9090` | 节点、拉取、验证、任务、日志、运行配置，全在这一个页面 |
 
-线上使用指南：<https://0haoxuanshou.github.io/ip_proxy/> · 二进制下载：<https://github.com/0haoxuanshou/ip_proxy/releases>
+线上使用指南：<https://0haoxuanshou.github.io/ip_proxy/> · 安装包下载：<https://github.com/0haoxuanshou/ip_proxy/releases>
 
 ## 安装
 
-从 [Releases](https://github.com/0haoxuanshou/ip_proxy/releases) 下载对应操作系统的包，里面就一个二进制文件，直接跑，不用安装、不用配运行环境：
+从 [Releases](https://github.com/0haoxuanshou/ip_proxy/releases) 下载对应操作系统的**压缩包**（macOS / Linux 是 `.tar.gz`，Windows 是 `.zip`），包里就一个带版本号的二进制加一份说明，解压直接跑，不用安装、不用配运行环境。Release 里另附 `SHA256SUMS-<版本>.txt`，讲究的先校验再解压。下面命令以 0.0.2-beta 为例，版本号以实际 Release 为准：
 
 ```bash
 # macOS（Apple Silicon；Intel 换 darwin-amd64）
-chmod +x ipproxy-darwin-arm64
-./ipproxy-darwin-arm64
+tar -xzf ipproxy-0.0.2-beta-darwin-arm64.tar.gz
+chmod +x ipproxy-0.0.2-beta-darwin-arm64
+./ipproxy-0.0.2-beta-darwin-arm64
 
 # Linux（ARM64 换 linux-arm64）
-chmod +x ipproxy-linux-amd64 && ./ipproxy-linux-amd64
+tar -xzf ipproxy-0.0.2-beta-linux-amd64.tar.gz
+chmod +x ipproxy-0.0.2-beta-linux-amd64 && ./ipproxy-0.0.2-beta-linux-amd64
 
-# Windows（PowerShell）
-.\ipproxy-windows-amd64.exe
+# Windows（PowerShell；或资源管理器右键解压）
+Expand-Archive ipproxy-0.0.2-beta-windows-amd64.zip -DestinationPath ipproxy
+.\ipproxy\ipproxy-0.0.2-beta-windows-amd64.exe
 ```
 
 跑起来就完事。数据落在启动目录的 `./data/` 下——听句劝：固定一个目录跑，以后升级换二进制，节点和配置都不丢。
@@ -89,7 +92,7 @@ Burp 上游代理账号、Proxifier 代理账号直接按上表填即可。密�
 
 ## 开发
 
-使用指南 HTML 版七页在 [docs/index.html](docs/index.html)（[快速开始](docs/quickstart.html) · [客户端接入](docs/clients.html) · [管理页](docs/admin.html) · [节点与验证](docs/nodes.html) · [API 速查](docs/api.html) · [排查 FAQ](docs/faq.html)），线上版 <https://ohao11.github.io/ip_proxy/>，本地浏览器直接打开也行，不用起服务器。设计文档：[docs/design.md](docs/design.md)。
+使用指南 HTML 版七页在 [docs/index.html](docs/index.html)（[快速开始](docs/quickstart.html) · [客户端接入](docs/clients.html) · [管理页](docs/admin.html) · [节点与验证](docs/nodes.html) · [API 速查](docs/api.html) · [排查 FAQ](docs/faq.html)），线上版 <https://0haoxuanshou.github.io/ip_proxy/>，本地浏览器直接打开也行，不用起服务器。设计文档：[docs/design.md](docs/design.md)。
 
 ### 跨平台发布
 

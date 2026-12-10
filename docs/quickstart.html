@@ -6,8 +6,18 @@
 <title>快速开始 · ipproxy 代理池平台使用指南</title>
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" type="image/png" href="assets/logo.png">
+<script>(function(){var t;try{t=localStorage.getItem("ipproxy-theme");}catch(e){}if(t!=="light"&&t!=="dark"){t=window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";}document.documentElement.setAttribute("data-theme",t);})();</script>
 </head>
 <body>
+<div class="top-controls">
+  <button id="themeToggle" class="icon-btn" type="button" aria-label="切换深浅色">
+    <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+    <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  </button>
+  <a class="icon-btn" href="https://github.com/0haoxuanshou/ip_proxy" target="_blank" rel="noopener" aria-label="GitHub 仓库" title="GitHub 仓库">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+  </a>
+</div>
 <nav class="sidebar">
   <div class="brand"><a href="index.html"><img class="logo-img" src="assets/logo.png" alt="">ipproxy<span class="brand-sub">代理池平台 · 使用指南</span></a></div>
   <div class="nav-links">
@@ -25,26 +35,26 @@
 <main class="content">
   <header class="page-head">
     <div class="kicker">使用指南 · 快速开始</div>
-    <h1>下载二进制，五分钟跑通</h1>
-    <p class="lead">平台以二进制发行：<a href="https://github.com/0haoxuanshou/ip_proxy/releases" target="_blank" rel="noopener">GitHub 仓库 ip_proxy 的 Releases</a> 里下载对应平台的文件，单文件、零依赖、零配置，跑起来就能用。源码暂不公开。</p>
+    <h1>下载解压，五分钟跑通</h1>
+    <p class="lead">平台以压缩包发行：<a href="https://github.com/0haoxuanshou/ip_proxy/releases" target="_blank" rel="noopener">GitHub 仓库 ip_proxy 的 Releases</a> 里下载对应平台的包，解压出单个二进制，零依赖、零配置，跑起来就能用。源码暂不公开。</p>
   </header>
 
   <h2>1. 下载</h2>
-  <p>到 <a href="https://github.com/0haoxuanshou/ip_proxy/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> 下载最新版本，按平台选一个文件：</p>
+  <p>到 <a href="https://github.com/0haoxuanshou/ip_proxy/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> 下载最新版本的压缩包（macOS / Linux 是 <code>.tar.gz</code>，Windows 是 <code>.zip</code>），按平台选一个：</p>
   <div class="table-scroll">
     <table>
-      <thead><tr><th>文件</th><th>平台</th></tr></thead>
+      <thead><tr><th>压缩包</th><th>平台</th></tr></thead>
       <tbody>
-        <tr><td><code>ipproxy-darwin-arm64</code></td><td>macOS Apple Silicon（M1/M2/M3/M4）</td></tr>
-        <tr><td><code>ipproxy-darwin-amd64</code></td><td>macOS Intel</td></tr>
-        <tr><td><code>ipproxy-linux-amd64</code></td><td>Linux x86_64（静态链接，任意发行版）</td></tr>
-        <tr><td><code>ipproxy-linux-arm64</code></td><td>Linux ARM64（鲲鹏/飞腾/树莓派等）</td></tr>
-        <tr><td><code>ipproxy-windows-amd64.exe</code></td><td>Windows x64</td></tr>
-        <tr><td><code>ipproxy-windows-arm64.exe</code></td><td>Windows ARM64</td></tr>
+        <tr><td><code>ipproxy-0.0.2-beta-darwin-arm64.tar.gz</code></td><td>macOS Apple Silicon（M1/M2/M3/M4）</td></tr>
+        <tr><td><code>ipproxy-0.0.2-beta-darwin-amd64.tar.gz</code></td><td>macOS Intel</td></tr>
+        <tr><td><code>ipproxy-0.0.2-beta-linux-amd64.tar.gz</code></td><td>Linux x86_64（静态链接，任意发行版）</td></tr>
+        <tr><td><code>ipproxy-0.0.2-beta-linux-arm64.tar.gz</code></td><td>Linux ARM64（鲲鹏/飞腾/树莓派等）</td></tr>
+        <tr><td><code>ipproxy-0.0.2-beta-windows-amd64.zip</code></td><td>Windows x64</td></tr>
+        <tr><td><code>ipproxy-0.0.2-beta-windows-arm64.zip</code></td><td>Windows ARM64</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="small muted">不用装任何运行环境，数据库是内嵌的。下载后可用 <code>./ipproxy-&lt;平台&gt; -version</code> 核对版本。</p>
+  <p class="small muted">文件名里的版本号随 Release 变，下文命令以 0.0.2-beta 为例。包里就一个带版本号的二进制加一份说明；不用装任何运行环境，数据库是内嵌的。Release 另附 <code>SHA256SUMS-&lt;版本&gt;.txt</code>，讲究的先校验再解压。解压后 <code>./ipproxy-&lt;版本&gt;-&lt;平台&gt; -version</code> 核对版本。</p>
 
   <h2>2. 启动（零配置）</h2>
   <div class="tabs" data-tabs>
@@ -55,18 +65,20 @@
     </div>
 
     <div class="tab-panel active" data-tab-panel="macos">
-      <pre><code>chmod +x ipproxy-darwin-arm64
+      <pre><code>tar -xzf ipproxy-0.0.2-beta-darwin-arm64.tar.gz
+chmod +x ipproxy-0.0.2-beta-darwin-arm64
 # 浏览器/聊天工具下载的文件可能被 Gatekeeper 拦截，去掉隔离属性即可：
-xattr -d com.apple.quarantine ipproxy-darwin-arm64 2>/dev/null
-./ipproxy-darwin-arm64</code></pre>
+xattr -d com.apple.quarantine ipproxy-0.0.2-beta-darwin-arm64 2>/dev/null
+./ipproxy-0.0.2-beta-darwin-arm64</code></pre>
     </div>
 
     <div class="tab-panel" data-tab-panel="linux">
-      <pre><code>chmod +x ipproxy-linux-amd64
-./ipproxy-linux-amd64
+      <pre><code>tar -xzf ipproxy-0.0.2-beta-linux-amd64.tar.gz
+chmod +x ipproxy-0.0.2-beta-linux-amd64
+./ipproxy-0.0.2-beta-linux-amd64
 
 # 后台常驻：
-nohup ./ipproxy-linux-amd64 > /dev/null 2>&1 &</code></pre>
+nohup ./ipproxy-0.0.2-beta-linux-amd64 > /dev/null 2>&1 &</code></pre>
       <details class="faq">
         <summary>可选：注册成 systemd 服务（服务器长期跑）</summary>
         <div class="faq-body">
@@ -77,7 +89,7 @@ After=network.target
 
 [Service]
 WorkingDirectory=/opt/ipproxy
-ExecStart=/opt/ipproxy/ipproxy-linux-amd64
+ExecStart=/opt/ipproxy/ipproxy-0.0.2-beta-linux-amd64
 Restart=on-failure
 
 [Install]
@@ -88,11 +100,9 @@ WantedBy=multi-user.target</code></pre>
     </div>
 
     <div class="tab-panel" data-tab-panel="windows">
-      <pre><code># PowerShell
-.\ipproxy-windows-amd64.exe
-
-# 或 cmd
-ipproxy-windows-amd64.exe</code></pre>
+      <pre><code># PowerShell：解压再跑（或资源管理器右键解压）
+Expand-Archive ipproxy-0.0.2-beta-windows-amd64.zip -DestinationPath ipproxy
+.\ipproxy\ipproxy-0.0.2-beta-windows-amd64.exe</code></pre>
       <ul>
         <li>首次运行防火墙弹窗选"允许专用网络"；仅本机使用可以拒绝，不影响 127.0.0.1 监听。</li>
         <li>关闭终端窗口会结束前台进程。后台运行用 <code>Start-Process -WindowStyle Hidden</code>，或注册为服务（nssm 等）。</li>
@@ -141,7 +151,7 @@ curl -x http://127.0.0.1:28888 https://myip.ipip.net/json    # 代理入口出�
 
   <h2>5. 升级与备份</h2>
   <ul>
-    <li><b>升级</b>：停旧进程 → 下载新二进制替换 → <b>同一目录</b>启动。节点、任务、日志、运行配置都在 <code>data/pool.db</code>，无损保留。</li>
+    <li><b>升级</b>：停旧进程 → 下载新包解压、替换二进制 → <b>同一目录</b>启动。节点、任务、日志、运行配置都在 <code>data/pool.db</code>，无损保留。</li>
     <li><b>备份 / 换机器</b>：拷走 <code>data/pool.db</code> 即可（建议停进程后拷，或连同 <code>-wal</code> / <code>-shm</code> 一起）。页面里配的 Quake token 也在库里，跟着走；环境变量方式的不落库，新机器要重设。</li>
     <li><b>服务器对外提供代理</b>：管理页把监听改成 <code>0.0.0.0:28888</code> 等之前，<b>必须先设入口密码</b>（Admin 对外同理设 token）——安全闸强制，顺序反了保存会被拒。</li>
   </ul>
