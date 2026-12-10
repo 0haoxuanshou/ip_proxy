@@ -15,6 +15,11 @@
 
 线上使用指南：<https://0haoxuanshou.github.io/ip_proxy/> · 安装包下载：<https://github.com/0haoxuanshou/ip_proxy/releases>
 
+## 特点
+
+- **可视化操作**：节点、任务、日志、配置全在 Web 管理页上点出来——导入粘贴文本就行，拉取 / 验证 / 自检出口都是一个按钮，每条请求走了哪个节点面板里直接看。不用敲命令、不用翻日志文件。
+- **配置完善**：代理 / 管理面 / 轮询 / Quake 四组配置全页面可调，保存即生效、写库、重启不丢；监听地址热迁移不用重启；选路能限国家 / 城市 / 匿名度 / 延迟；密钥留空 = 不变、勾「置空」才清除，防手滑。
+
 ## 安装
 
 从 [Releases](https://github.com/0haoxuanshou/ip_proxy/releases) 下载对应操作系统的**压缩包**（macOS / Linux 是 `.tar.gz`，Windows 是 `.zip`），包里就一个带版本号的二进制加一份说明，解压直接跑，不用安装、不用配运行环境。Release 里另附 `SHA256SUMS-<版本>.txt`，讲究的先校验再解压。下面命令以 0.0.2-beta 为例，版本号以实际 Release 为准：
