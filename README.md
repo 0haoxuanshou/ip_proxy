@@ -90,32 +90,7 @@ Burp 上游代理账号、Proxifier 代理账号直接按上表填即可。密�
 
 ---
 
-## 开发
-
-使用指南 HTML 版七页在 [docs/index.html](docs/index.html)（[快速开始](docs/quickstart.html) · [客户端接入](docs/clients.html) · [管理页](docs/admin.html) · [节点与验证](docs/nodes.html) · [API 速查](docs/api.html) · [排查 FAQ](docs/faq.html)），线上版 <https://0haoxuanshou.github.io/ip_proxy/>，本地浏览器直接打开也行，不用起服务器。设计文档：[docs/design.md](docs/design.md)。
-
-### 跨平台发布
-
-```bash
-make release    # 当前 VERSION=0.0.2-beta；dist/ 产出六平台带版本号二进制 + 每平台打包(zip/tar.gz) + SHA256SUMS
-```
-
-纯 Go SQLite，CGO_ENABLED=0 交叉编译，Linux 静态链接零依赖。发布说明见 [dist/README.md](dist/README.md)。
-
-### 本机构建与自测
-
-```bash
-make build                      # 产出 bin/ipproxy 与 bin/testupstream
-./bin/ipproxy                   # 零配置启动，全默认
-
-# 管理页导入 127.0.0.1:18081:socks5 和 127.0.0.1:18082:http，验证通过后：
-curl -x http://127.0.0.1:28888 https://myip.ipip.net/json
-curl --socks5-hostname 127.0.0.1:28080 https://myip.ipip.net/json
-```
-
-可选启动配置：仅当要改存储/日志路径或日志级别时才写一份 yaml（`-config` 指定，仅 storage/log 两项生效）；其余运行配置全部存数据库，页面维护、默认值兜底、重启不丢。
-
-### 常用 API
+## 常用 API
 
 ```bash
 curl http://127.0.0.1:9090/api/stats                    # 统计
